@@ -24,3 +24,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83a897; outline-
 .card-meta { display: flex; justify-content: space-between; margin: 24px 0 14px; font-size: 13px; }
 .empty { text-align: center; padding: 70px 24px; border: 1px dashed #cbd1ca; border-radius: 10px; }
 .error { padding: 16px; margin: 20px 0; border: 1px solid #deb4a5; color: #8b3927; background: #fff3ed; border-radius: 7px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 13px; }
+.progress-panel { padding: 24px; background: #e9eee7; border: 1px solid #cbd5c7; border-radius: 8px; margin-bottom: 28px; }
+progress { width: 100%; height: 8px; accent-color: #385e4f; margin: 20px 0; }

@@ -2,12 +2,13 @@ import logging
 import os
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
-from shotcheck.db.models import Library
+from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, Library, Photo
 from shotcheck.schemas.library import LibraryCreate, LibraryResponse
 
 logger = logging.getLogger(__name__)
@@ -59,7 +60,7 @@ class LibraryService:
     def list(self) -> list[LibraryResponse]:
         with self.database.session() as session:
             return [
-                LibraryResponse.model_validate(row)
+                self._response(session, row)
                 for row in session.scalars(select(Library).order_by(Library.created_at.desc()))
             ]
 
@@ -68,12 +69,35 @@ class LibraryService:
             library = session.get(Library, library_id)
             if library is None:
                 raise AppError("Library not found.", 404)
-            return LibraryResponse.model_validate(library)
+            return self._response(session, library)
 
     def delete(self, library_id: str) -> None:
         with self.database.session() as session:
             library = session.get(Library, library_id)
             if library is None:
                 raise AppError("Library not found.", 404)
+            if session.scalar(
+                select(IndexingJob.id).where(
+                    IndexingJob.library_id == library_id, IndexingJob.status.in_(ACTIVE_STATUSES)
+                )
+            ):
+                raise AppError("Cancel indexing before removing this library.", 409)
             session.delete(library)
         logger.info("Library removed: %s", library_id)
+
+    @staticmethod
+    def _response(session: Session, library: Library) -> LibraryResponse:
+        result = LibraryResponse.model_validate(library)
+        result.photo_count = (
+            session.scalar(select(func.count(Photo.id)).where(Photo.library_id == library.id)) or 0
+        )
+        latest = session.scalar(
+            select(IndexingJob)
+            .where(IndexingJob.library_id == library.id)
+            .order_by(IndexingJob.created_at.desc())
+            .limit(1)
+        )
+        if latest:
+            result.index_status = latest.status
+            result.active_job_id = latest.id if latest.status in ACTIVE_STATUSES else None
+        return result

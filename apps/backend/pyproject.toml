@@ -9,7 +9,7 @@ description = "Local desktop photo library and semantic search backend"
 requires-python = ">=3.11,<3.12"
 dependencies = [
   "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic-settings>=2.7,<3",
-  "sqlalchemy>=2.0,<3"
+  "sqlalchemy>=2.0,<3", "Pillow>=11,<13"
 ]
 
 [project.optional-dependencies]
@@ -32,4 +32,3 @@ select = ["E", "F", "I", "UP", "B"]
 python_version = "3.11"
 check_untyped_defs = true
 disallow_untyped_defs = true
-

@@ -8,10 +8,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from shotcheck.api.health import router as health_router
+from shotcheck.api.indexing import router as indexing_router
 from shotcheck.api.libraries import router as libraries_router
 from shotcheck.core.config import Settings
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
+from shotcheck.services.indexing_service import IndexingService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,10 +27,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database = Database(config)
         database.initialize()
         app.state.database = database
+        app.state.indexing = IndexingService(database)
         logging.getLogger(__name__).info("ShotCheck backend started on loopback")
         try:
             yield
         finally:
+            app.state.indexing.close()
             database.close()
 
     app = FastAPI(title="ShotCheck", version="0.1.0", lifespan=lifespan)
@@ -41,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(health_router)
     app.include_router(libraries_router)
+    app.include_router(indexing_router)
 
     @app.exception_handler(AppError)
     async def app_error(_request: Request, exc: AppError) -> JSONResponse:
