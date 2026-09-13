@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'node:path';
 
 let window: BrowserWindow | null = null;
@@ -17,6 +17,16 @@ function createWindow(): void {
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   ipcMain.removeHandler('desktop:config');
+  ipcMain.removeHandler('desktop:select-folder');
+  ipcMain.handle('desktop:select-folder', async (event) => {
+    if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) {
+      throw new Error('Untrusted caller');
+    }
+    const result = await dialog.showOpenDialog(window, {
+      title: 'Add a photo library', buttonLabel: 'Add Library', properties: ['openDirectory'],
+    });
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  });
   ipcMain.handle('desktop:config', (event) => {
     if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame) {
       throw new Error('Untrusted caller');
