@@ -1,2 +1,0 @@
-"""ShotCheck package."""
-

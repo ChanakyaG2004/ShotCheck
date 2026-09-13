@@ -1,0 +1,16 @@
+{
+  "name": "shotcheck-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/desktop"],
+  "scripts": {
+    "dev": "npm run dev --workspace @shotcheck/desktop",
+    "backend": ".venv/bin/python -m shotcheck",
+    "build": "npm run build --workspace @shotcheck/desktop",
+    "typecheck": "npm run typecheck --workspace @shotcheck/desktop",
+    "test": "npm run test --workspace @shotcheck/desktop",
+    "test:backend": ".venv/bin/python -m pytest apps/backend/tests",
+    "check:backend": ".venv/bin/python -m ruff check apps/backend && .venv/bin/python -m mypy apps/backend/shotcheck"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
