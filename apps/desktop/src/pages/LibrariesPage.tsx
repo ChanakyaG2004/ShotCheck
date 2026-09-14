@@ -13,7 +13,11 @@ export function LibrariesPage({ onOpen }: { onOpen: (library: Library) => void }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load libraries.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), 3000);
+    return () => clearInterval(timer);
+  }, [refresh]);
   async function addLibrary() {
     setAdding(true); setError('');
     try {

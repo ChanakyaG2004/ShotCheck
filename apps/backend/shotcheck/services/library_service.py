@@ -1,6 +1,7 @@
 import logging
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +13,9 @@ from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, Library, Photo
 from shotcheck.schemas.library import LibraryCreate, LibraryResponse
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from shotcheck.services.thumbnail_service import ThumbnailService
 
 
 def validate_folder(raw: str) -> Path:
@@ -31,8 +35,9 @@ def validate_folder(raw: str) -> Path:
 
 
 class LibraryService:
-    def __init__(self, database: Database):
+    def __init__(self, database: Database, thumbnails: "ThumbnailService"):
         self.database = database
+        self.thumbnails = thumbnails
 
     def create(self, data: LibraryCreate) -> LibraryResponse:
         path = validate_folder(data.folder_path)
@@ -84,6 +89,7 @@ class LibraryService:
                 raise AppError("Cancel indexing before removing this library.", 409)
             session.delete(library)
         logger.info("Library removed: %s", library_id)
+        self.thumbnails.cleanup(self.database, library_id)
 
     @staticmethod
     def _response(session: Session, library: Library) -> LibraryResponse:

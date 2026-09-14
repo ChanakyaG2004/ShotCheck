@@ -1,6 +1,6 @@
 import logging
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from time import perf_counter
 
 from PIL import Image
@@ -71,8 +71,15 @@ class IndexingService:
                 raise AppError("This library is already being indexed.", 409) from exc
             cancel = threading.Event()
             self.cancel_events[job_id] = cancel
-            self.executor.submit(self._run, job_id, cancel)
+            self.executor.submit(self._run, job_id, cancel).add_done_callback(self._worker_done)
             return JobStarted(job_id=job_id)
+
+    @staticmethod
+    def _worker_done(future: Future[None]) -> None:
+        try:
+            future.result()
+        except Exception:
+            logger.exception("Indexing worker could not persist its terminal state")
 
     def get(self, job_id: str) -> JobResponse:
         with self.database.session() as session:

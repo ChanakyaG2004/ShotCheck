@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,7 +40,9 @@ def plan_indexing(
                 deserialize(embedding.embedding, embedding.dimensions)
                 valid_embeddings.add(embedding.photo_id)
             except ValueError:
-                pass  # A damaged embedding is deliberately scheduled for repair below.
+                logging.getLogger(__name__).warning(
+                    "Scheduling damaged embedding for repair: %s", embedding.photo_id
+                )
     pending, unchanged = [], []
     seen = set()
     for source in files:

@@ -28,7 +28,12 @@ class Database:
     def initialize(self) -> None:
         from shotcheck.db import models  # noqa: F401
 
-        Base.metadata.create_all(self.engine)
+        with self.engine.begin() as connection:
+            version = connection.exec_driver_sql("PRAGMA user_version").scalar_one()
+            if version not in (0, 1):
+                raise RuntimeError("This database belongs to a newer ShotCheck version.")
+            Base.metadata.create_all(connection)
+            connection.exec_driver_sql("PRAGMA user_version=1")
 
     @contextmanager
     def session(self) -> Iterator[Session]:

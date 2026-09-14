@@ -4,7 +4,7 @@ export function IndexProgress({ job, onCancel }: { job: IndexJob; onCancel: () =
   const active = ['queued', 'scanning', 'indexing'].includes(job.status);
   const percent = job.total_files ? Math.round(job.processed_files / job.total_files * 100) : 0;
   return <section className="progress-panel" aria-label="Indexing progress" aria-live="polite">
-    <div className="row"><strong>{job.status === 'scanning' ? 'Discovering photos…' : job.status === 'queued' ? 'Waiting to index…' : `Indexing ${job.status}`}</strong>
+    <div className="row"><strong>{job.status === 'scanning' ? 'Discovering photos…' : job.status === 'queued' ? 'Waiting to index…' : job.status === 'indexing' ? 'Indexing photos…' : `Indexing ${job.status}`}</strong>
       {active && <button onClick={onCancel}>Cancel</button>}</div>
     <progress max={100} value={percent} aria-label="Photos processed" />
     <div className="row"><span>{job.processed_files.toLocaleString()} / {job.total_files.toLocaleString()} · {percent}%</span>

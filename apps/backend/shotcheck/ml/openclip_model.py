@@ -51,11 +51,29 @@ class OpenClipEmbeddingService:
                 )
                 cache = self.settings.data_dir / "models"
                 cache.mkdir(parents=True, exist_ok=True)
-                pretrained = (
-                    str(self.settings.model_path)
-                    if self.settings.model_path
-                    else self.model_version
-                )
+                if self.settings.model_path:
+                    pretrained = str(self.settings.model_path)
+                else:
+                    from huggingface_hub import hf_hub_download
+
+                    revision = "1a25a446712ba5ee05982a381eed697ef9b435cf"
+                    cached = (
+                        cache
+                        / "models--laion--CLIP-ViT-B-32-laion2B-s34B-b79K"
+                        / "snapshots"
+                        / revision
+                        / "open_clip_model.safetensors"
+                    )
+                    pretrained = (
+                        str(cached)
+                        if cached.is_file()
+                        else hf_hub_download(
+                            repo_id="laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
+                            filename="open_clip_model.safetensors",
+                            revision=revision,
+                            cache_dir=str(cache),
+                        )
+                    )
                 model, _, preprocess = open_clip.create_model_and_transforms(
                     self.model_name, pretrained=pretrained, device="cpu", cache_dir=str(cache)
                 )

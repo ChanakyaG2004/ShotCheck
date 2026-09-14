@@ -1,12 +1,12 @@
-import uvicorn
+import multiprocessing
 
 from shotcheck.core.config import Settings
-from shotcheck.main import create_app
+from shotcheck.core.runtime import run_backend
 
 
 def main() -> None:
-    settings = Settings()
-    uvicorn.run(create_app(settings), host="127.0.0.1", port=settings.port)
+    multiprocessing.freeze_support()
+    run_backend(Settings())
 
 
 if __name__ == "__main__":
