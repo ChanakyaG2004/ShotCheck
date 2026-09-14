@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from shotcheck.schemas.photo import PhotoPage, PhotoResponse
 from shotcheck.services.photo_service import PhotoService
@@ -14,6 +15,15 @@ def photos(request: Request) -> PhotoService:
 
 
 Service = Annotated[PhotoService, Depends(photos)]
+
+
+class OriginalLocation(BaseModel):
+    path: str
+
+
+@router.get("/photos/{photo_id}/original-location", response_model=OriginalLocation)
+def original_location(photo_id: str, service: Service) -> OriginalLocation:
+    return OriginalLocation(path=str(service.original_path(photo_id)))
 
 
 @router.get("/libraries/{library_id}/photos", response_model=PhotoPage)

@@ -18,3 +18,4 @@ export interface Photo {
   thumbnail_url: string; preview_url: string; score?: number;
 }
 export interface PhotoPage { items: Photo[]; total: number; offset: number; limit: number }
+export interface SearchResponse { query: string; results: Photo[]; searched_photos: number; duration_ms: number }

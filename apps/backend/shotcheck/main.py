@@ -11,6 +11,7 @@ from shotcheck.api.health import router as health_router
 from shotcheck.api.indexing import router as indexing_router
 from shotcheck.api.libraries import router as libraries_router
 from shotcheck.api.photos import router as photos_router
+from shotcheck.api.search import router as search_router
 from shotcheck.core.config import Settings
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
@@ -57,6 +58,7 @@ def create_app(
     app.include_router(libraries_router)
     app.include_router(indexing_router)
     app.include_router(photos_router)
+    app.include_router(search_router)
 
     @app.exception_handler(AppError)
     async def app_error(_request: Request, exc: AppError) -> JSONResponse:

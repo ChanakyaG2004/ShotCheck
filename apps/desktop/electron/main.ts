@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import path from 'node:path';
 
 let window: BrowserWindow | null = null;
@@ -18,6 +18,16 @@ function createWindow(): void {
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   ipcMain.removeHandler('desktop:config');
   ipcMain.removeHandler('desktop:select-folder');
+  ipcMain.removeHandler('desktop:reveal-photo');
+  ipcMain.handle('desktop:reveal-photo', async (event, photoId: unknown) => {
+    if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('Untrusted caller');
+    if (typeof photoId !== 'string' || !/^[0-9a-f-]{36}$/i.test(photoId)) throw new Error('Invalid photo ID');
+    const response = await fetch(`http://127.0.0.1:8765/api/photos/${photoId}/original-location`, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error('The original photo is unavailable. Check its folder.');
+    const data: unknown = await response.json();
+    if (!data || typeof data !== 'object' || !('path' in data) || typeof data.path !== 'string' || !path.isAbsolute(data.path)) throw new Error('Invalid original photo path');
+    shell.showItemInFolder(data.path);
+  });
   ipcMain.handle('desktop:select-folder', async (event) => {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) {
       throw new Error('Untrusted caller');
