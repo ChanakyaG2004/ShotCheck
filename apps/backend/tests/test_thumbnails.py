@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 
+from conftest import FakeEmbeddings
 from fastapi.testclient import TestClient
 from PIL import Image
 from test_indexing import wait_for_job
@@ -27,7 +28,7 @@ def test_thumbnail_size_cache_and_api(tmp_path: Path) -> None:
     with Image.open(cached) as thumbnail:
         assert thumbnail.size == (256, 512)
         assert thumbnail.mode == "RGB"
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings, FakeEmbeddings())) as client:
         library = client.post("/api/libraries", json={"folder_path": str(folder)}).json()
         job = client.post(f"/api/libraries/{library['id']}/index").json()
         assert wait_for_job(client, job["job_id"])["status"] == "completed"

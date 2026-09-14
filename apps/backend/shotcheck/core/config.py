@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     data_dir: Path = Field(default_factory=default_data_dir)
     port: int = Field(default=8765, ge=0, le=65535)
     api_token: str = ""
+    batch_size: int = Field(default=16, ge=1, le=128)
+    device: str = Field(default="auto", pattern="^(auto|cpu|mps)$")
+    model_path: Path | None = None
     allowed_origins: list[str] = ["http://127.0.0.1:5173"]
 
     @property

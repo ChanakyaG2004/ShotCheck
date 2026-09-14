@@ -14,11 +14,15 @@ from shotcheck.api.photos import router as photos_router
 from shotcheck.core.config import Settings
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
+from shotcheck.ml.openclip_model import OpenClipEmbeddingService
+from shotcheck.services.embedding_service import EmbeddingService
 from shotcheck.services.indexing_service import IndexingService
 from shotcheck.services.thumbnail_service import ThumbnailService
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, embeddings: EmbeddingService | None = None
+) -> FastAPI:
     config = settings or Settings()
 
     @asynccontextmanager
@@ -30,7 +34,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database.initialize()
         app.state.database = database
         app.state.thumbnails = ThumbnailService(config)
-        app.state.indexing = IndexingService(database, app.state.thumbnails)
+        app.state.embeddings = embeddings or OpenClipEmbeddingService(config)
+        app.state.indexing = IndexingService(
+            database, app.state.thumbnails, app.state.embeddings, config.batch_size
+        )
         logging.getLogger(__name__).info("ShotCheck backend started on loopback")
         try:
             yield

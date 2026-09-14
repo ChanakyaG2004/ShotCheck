@@ -3,14 +3,15 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 
-from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
-from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, Photo, utcnow
+from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, utcnow
 from shotcheck.schemas.indexing import JobResponse, JobStarted
+from shotcheck.services.embedding_service import EmbeddingService
+from shotcheck.services.indexing_pipeline import IndexingPipeline
 from shotcheck.services.scanner import ScanCancelled, scan_photos
 from shotcheck.services.thumbnail_service import ThumbnailService
 
@@ -20,9 +21,16 @@ logger = logging.getLogger(__name__)
 class IndexingService:
     """One local worker. Durable job records, short transactions, cooperative cancellation."""
 
-    def __init__(self, database: Database, thumbnails: ThumbnailService):
+    def __init__(
+        self,
+        database: Database,
+        thumbnails: ThumbnailService,
+        embeddings: EmbeddingService,
+        batch_size: int,
+    ):
         self.database = database
-        self.thumbnails = thumbnails
+        self.pipeline = IndexingPipeline(database, thumbnails, embeddings)
+        self.batch_size = batch_size
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="shotcheck-index")
         self.lock = threading.Lock()
         self.cancel_events: dict[str, threading.Event] = {}
@@ -100,47 +108,14 @@ class IndexingService:
                 job = session.get(IndexingJob, job_id)
                 assert job is not None
                 job.total_files, job.status = len(files), JobStatus.INDEXING
-            for metadata in files:
+            for offset in range(0, len(files), self.batch_size):
                 if cancel.is_set():
                     raise ScanCancelled()
-                try:
-                    with Image.open(metadata.path) as image:
-                        image.load()
-                        oriented = ImageOps.exif_transpose(image)
-                        width, height = oriented.size
-                        thumbnail = self.thumbnails.ensure(library_id, metadata, oriented)
-                    with self.database.session() as session:
-                        photo = session.scalar(
-                            select(Photo).where(
-                                Photo.library_id == library_id, Photo.path == str(metadata.path)
-                            )
-                        )
-                        if photo is None:
-                            photo = Photo(library_id=library_id, path=str(metadata.path))
-                            session.add(photo)
-                        photo.filename, photo.extension = metadata.filename, metadata.extension
-                        photo.file_size, photo.modified_at = (
-                            metadata.file_size,
-                            metadata.modified_at,
-                        )
-                        photo.width, photo.height, photo.indexed_at = width, height, utcnow()
-                        photo.thumbnail_path = str(thumbnail)
-                        job = session.get(IndexingJob, job_id)
-                        assert job is not None
-                        job.indexed_files += 1
-                        job.processed_files += 1
-                except (
-                    OSError,
-                    ValueError,
-                    UnidentifiedImageError,
-                    Image.DecompressionBombError,
-                ) as exc:
-                    logger.warning("Skipping unreadable image %s: %s", metadata.path, exc)
-                    with self.database.session() as session:
-                        job = session.get(IndexingJob, job_id)
-                        assert job is not None
-                        job.failed_files += 1
-                        job.processed_files += 1
+                self.pipeline.process_batch(
+                    job_id, library_id, files[offset : offset + self.batch_size]
+                )
+            if cancel.is_set():
+                raise ScanCancelled()
             with self.database.session() as session:
                 library = session.get(Library, library_id)
                 assert library is not None
