@@ -46,3 +46,11 @@ progress { width: 100%; height: 8px; accent-color: #385e4f; margin: 20px 0; }
 .detail-footer { margin-top: 16px; }
 .detail-footer > div { min-width: 0; flex: 1; }
 .detail-footer button { flex-shrink: 0; }
+.brand-dot { color: #77956b; }
+.connection { font-size: 12px; color: #6c786b; }
+.connection::before { content: '●'; margin-right: 8px; color: #adb3a9; }
+.connection.online::before { color: #567947; }
+.connection.offline::before { color: #b06b4d; }
+.library-settings { margin: 48px 0 20px; font-size: 13px; color: #677165; border-top: 1px solid #d9ded5; padding-top: 20px; }
+.library-settings summary { cursor: pointer; }
+@media (max-width: 850px) { .shell { padding: 24px; } .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .row { flex-wrap: wrap; } }

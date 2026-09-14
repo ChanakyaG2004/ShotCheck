@@ -20,16 +20,9 @@ export function useLibrary(initial: Library) {
         const next = await request<Library>(`/api/libraries/${initial.id}`);
         if (!active) return;
         setLibrary(next);
-        if (next.active_job_id) {
-          const progress = await request<IndexJob>(`/api/index-jobs/${next.active_job_id}`);
+        if (next.latest_job_id) {
+          const progress = await request<IndexJob>(`/api/index-jobs/${next.latest_job_id}`);
           if (active) setJob(progress);
-        } else {
-          setJob(previous => {
-            if (previous && ['queued', 'scanning', 'indexing'].includes(previous.status)) {
-              void request<IndexJob>(`/api/index-jobs/${previous.id}`).then(final => { if (active) setJob(final); }).catch(e => { if (active) setError(String(e)); });
-            }
-            return previous;
-          });
         }
         setError('');
       } catch (e) { if (active) setError(e instanceof Error ? e.message : 'Backend unavailable. Retrying…'); }

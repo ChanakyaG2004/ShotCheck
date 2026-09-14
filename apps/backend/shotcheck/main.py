@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from shotcheck.api.health import router as health_router
 from shotcheck.api.indexing import router as indexing_router
@@ -14,6 +15,7 @@ from shotcheck.api.photos import router as photos_router
 from shotcheck.api.search import router as search_router
 from shotcheck.core.config import Settings
 from shotcheck.core.errors import AppError
+from shotcheck.core.security import local_access_guard
 from shotcheck.db.database import Database
 from shotcheck.ml.openclip_model import OpenClipEmbeddingService
 from shotcheck.services.embedding_service import EmbeddingService
@@ -31,6 +33,8 @@ def create_app(
         logging.basicConfig(
             level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
         )
+        logging.getLogger("httpx").setLevel(logging.WARNING)
+        logging.getLogger("httpcore").setLevel(logging.WARNING)
         database = Database(config)
         database.initialize()
         app.state.database = database
@@ -53,6 +57,10 @@ def create_app(
         allow_origins=config.allowed_origins,
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
+    )
+    app.middleware("http")(local_access_guard(config))
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
     )
     app.include_router(health_router)
     app.include_router(libraries_router)

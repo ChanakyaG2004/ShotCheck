@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_serializer
 
 from shotcheck.db.models import JobStatus
 
@@ -23,6 +23,10 @@ class JobResponse(BaseModel):
     completed_at: datetime | None
     error_message: str | None
     duration_seconds: float | None
+
+    @field_serializer("started_at", "completed_at")
+    def serialize_date(self, value: datetime | None) -> str | None:
+        return value.replace(tzinfo=UTC).isoformat() if value else None
 
 
 class JobStarted(BaseModel):

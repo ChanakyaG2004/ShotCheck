@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class LibraryCreate(BaseModel):
@@ -20,3 +20,8 @@ class LibraryResponse(BaseModel):
     photo_count: int = 0
     index_status: str | None = None
     active_job_id: str | None = None
+    latest_job_id: str | None = None
+
+    @field_serializer("created_at", "updated_at", "last_indexed_at")
+    def serialize_date(self, value: datetime | None) -> str | None:
+        return value.replace(tzinfo=UTC).isoformat() if value else None

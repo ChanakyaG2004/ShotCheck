@@ -98,6 +98,7 @@ class LibraryService:
             .limit(1)
         )
         if latest:
+            result.latest_job_id = latest.id
             result.index_status = latest.status
             result.active_job_id = latest.id if latest.status in ACTIVE_STATUSES else None
         return result
