@@ -12,9 +12,3 @@ document.querySelectorAll('.query').forEach((button) => {
     gallery.prepend(first);
   });
 });
-if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
-  const download = document.getElementById('download-button');
-  download.href = '/download/ShotCheck-0.1.0-arm64.dmg';
-  download.setAttribute('download', 'ShotCheck-0.1.0-arm64.dmg');
-  document.getElementById('download-info').textContent = 'Download the Apple Silicon installer from this computer. Approximately 840 MB.';
-}
