@@ -6,6 +6,7 @@
     "apps/desktop"
   ],
   "scripts": {
+    "website": "node apps/website/serve.mjs",
     "dev": "npm run dev --workspace @shotcheck/desktop",
     "backend": ".venv/bin/python -m shotcheck",
     "build": "npm run build --workspace @shotcheck/desktop",

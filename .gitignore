@@ -9,6 +9,8 @@ data/
 *.npy
 node_modules/
 dist/
+!apps/website/dist/
+!apps/website/dist/**
 dist-electron/
 release/
 build/
