@@ -8,12 +8,13 @@ Validated on 2026-09-13, using an Apple M1 Pro with 16 GB RAM, macOS 26.6.2, Nod
 | --- | --- |
 | `npm install` | Successful; lockfile committed |
 | Python dependency install and `pip check` | Successful; no broken requirements |
-| `npm run test:backend` | 13 passed |
+| `npm run test:backend` | 16 passed, including RAW extension discovery and decoder boundary tests |
 | `npm run check:backend` | Ruff and mypy passed |
 | `npm test` | 2 React async-state tests passed |
 | `npm run build` | Renderer/Electron TypeScript checks, Vite build, and Electron compilation passed |
 | Managed source-mode Electron E2E | Passed with real OpenCLIP and offline model loading |
 | Frozen Python backend smoke test | Passed real offline indexing and semantic search |
+| RAW packaging | Frozen backend contains `rawpy`, LibRaw, and native image libraries; deterministic decoder boundary tests passed |
 | Packaged Electron E2E | Passed with the bundled Python backend and bundled weights |
 | `npm run dist` | PyInstaller, ad-hoc signing, DMG, and ZIP creation succeeded |
 | DMG checksum verification | Passed |

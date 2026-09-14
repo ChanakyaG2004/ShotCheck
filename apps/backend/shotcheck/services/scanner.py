@@ -9,7 +9,34 @@ from shotcheck.core.errors import AppError
 from shotcheck.services.library_service import validate_folder
 
 logger = logging.getLogger(__name__)
-SUPPORTED_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
+# RAW files are decoded into an RGB preview during indexing. The original file
+# remains the source path stored in SQLite and is never modified.
+RAW_EXTENSIONS = frozenset(
+    {
+        ".3fr",
+        ".arw",
+        ".cr2",
+        ".cr3",
+        ".dng",
+        ".erf",
+        ".iiq",
+        ".kdc",
+        ".mef",
+        ".mos",
+        ".mrw",
+        ".nef",
+        ".nrw",
+        ".orf",
+        ".pef",
+        ".raf",
+        ".raw",
+        ".rw2",
+        ".rwl",
+        ".srw",
+        ".x3f",
+    }
+)
+SUPPORTED_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"}) | RAW_EXTENSIONS
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ from shotcheck.db.database import Database
 from shotcheck.db.models import Embedding, IndexingJob, Photo, utcnow
 from shotcheck.services.embedding_codec import serialize
 from shotcheck.services.embedding_service import EmbeddingService
+from shotcheck.services.image_loader import open_photo
 from shotcheck.services.scanner import PhotoMetadata
 from shotcheck.services.thumbnail_service import ThumbnailService
 
@@ -36,7 +37,7 @@ class IndexingPipeline:
         try:
             for source in sources:
                 try:
-                    with Image.open(source.path) as original:
+                    with open_photo(source.path) as original:
                         image = ImageOps.exif_transpose(original)
                         width, height = image.size
                         thumbnail = self.thumbnails.ensure(library_id, source, image)

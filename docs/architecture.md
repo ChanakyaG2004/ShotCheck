@@ -61,10 +61,10 @@ stateDiagram-v2
 
 `POST /api/libraries/{id}/index` inserts a durable queued job and returns `202` with its ID. One in-process worker executes jobs in order. Duplicate active jobs return `409`, and a library cannot be removed while indexing it. On restart, queued/running records are marked failed with an interruption explanation.
 
-1. Validate the root folder and recursively scan `.jpg`, `.jpeg`, `.png`, and `.webp`, case-insensitively. Hidden files/directories, unsupported extensions, and symlinks are skipped. Walking does not follow symlink loops or leave the selected tree.
+1. Validate the root folder and recursively scan standard formats (`.jpg`, `.jpeg`, `.png`, `.webp`) plus common camera RAW extensions (`.cr3`, `.cr2`, `.nef`, `.arw`, `.raf`, `.orf`, `.rw2`, `.dng`, and others), case-insensitively. Hidden files/directories, unsupported extensions, and symlinks are skipped. Walking does not follow symlink loops or leave the selected tree.
 2. Build structured metadata from canonical paths, byte size, and nanosecond modification time. A directory permission error aborts the scan so an incomplete traversal cannot produce false deletions.
 3. Compare metadata and valid current-model embeddings to stored photos. Partition into pending, unchanged, and deleted records. A missing/damaged vector is scheduled for repair. A missing thumbnail alone is rebuilt without new inference.
-4. Prepare pending images in configurable batches (default 16). Pillow applies EXIF orientation, creates a cached thumbnail, and bounds the in-memory image used for model preprocessing. A corrupt image increments the failure count; other images continue.
+4. Prepare pending images in configurable batches (default 16). Standard images are opened with Pillow. RAW files are decoded locally with LibRaw through `rawpy` into an 8-bit sRGB preview; that preview is used for EXIF orientation, thumbnail creation, and model preprocessing while the original RAW path remains unchanged. A corrupt or unsupported RAW image increments the failure count; other images continue.
 5. Generate a normalized vector batch through `EmbeddingService`. Recheck source metadata after inference; files changed mid-batch are not committed as valid. Commit photo records, vectors, and job counters transactionally per batch. Corrupt replacements remove the previous searchable record.
 6. After all batches succeed, revalidate the root, remove records inferred deleted by the full scan, and remove obsolete cached images. Update the last-indexed timestamp and terminal job status.
 
@@ -74,7 +74,7 @@ Metadata-only change detection intentionally avoids hashing unchanged libraries.
 
 ## Thumbnails and previews
 
-Cached filenames hash the library-local source identity, size, mtime, output size, and cache-format version. Immutable names naturally invalidate after changes. ThumbnailService writes a temporary JPEG and atomically replaces the cache destination. Cached images preserve aspect ratio, apply EXIF orientation, flatten alpha, and omit original EXIF metadata.
+Cached filenames hash the library-local source identity, size, mtime, output size, and cache-format version. Immutable names naturally invalidate after changes. ThumbnailService writes a temporary JPEG and atomically replaces the cache destination. Cached images preserve aspect ratio, apply EXIF orientation, flatten alpha, and omit original EXIF metadata. RAW previews follow the same cache path and are regenerated only when source metadata changes.
 
 The grid uses a 512-pixel longest edge. A detail dialog fetches a separate 1,600-pixel cached preview on demand. The API never accepts arbitrary cache paths. Cached thumbnails remain usable if an external drive is disconnected; reading an uncached preview or revealing a missing original returns a clear error. Successful reindexing and library removal clean unused cached JPEGs.
 

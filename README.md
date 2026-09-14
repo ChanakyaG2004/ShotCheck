@@ -7,7 +7,7 @@ Built as a software-engineering portfolio project: desktop process management, a
 ## Features
 
 - Native macOS folder selection and Finder reveal.
-- Persistent libraries with nested JPEG, PNG, and WebP support.
+- Persistent libraries with nested JPEG, PNG, WebP, and common camera RAW support (CR3, NEF, ARW, RAF, DNG, and more).
 - Background indexing with progress, cancellation, and recovery after interruption.
 - Cached 512-pixel thumbnails, lazy loading, paginated browsing, and 1,600-pixel previews.
 - Natural-language search with similarity ranking and measured latency.
@@ -16,6 +16,8 @@ Built as a software-engineering portfolio project: desktop process management, a
 - A bundled Python backend managed by Electron, with dynamic loopback ports and a per-launch API token.
 
 No accounts, cloud photo storage, remote inference, external vector database, or model training.
+
+RAW files are decoded locally with LibRaw through `rawpy`. ShotCheck renders a temporary sRGB preview for thumbnails and semantic indexing, while preserving the original RAW path for preview/reveal actions. RAW support depends on the decoder's camera format support; an unreadable file is reported as an indexing failure and does not stop the rest of the library.
 
 ## Quick start from source
 
