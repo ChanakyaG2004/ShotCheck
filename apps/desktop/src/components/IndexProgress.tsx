@@ -10,6 +10,7 @@ export function IndexProgress({ job, onCancel }: { job: IndexJob; onCancel: () =
     <div className="row"><span>{job.processed_files.toLocaleString()} / {job.total_files.toLocaleString()} · {percent}%</span>
       <span>Indexed: {job.indexed_files} · Skipped: {job.skipped_files} · Failed: {job.failed_files}</span></div>
     {job.error_message && <p role="alert" className="error">{job.error_message}</p>}
+    <p className="muted">New: {job.new_files} · Updated: {job.updated_files} · Deleted: {job.deleted_files}{job.duration_seconds !== null && ` · ${job.duration_seconds.toFixed(1)} seconds`}</p>
     {job.failed_files > 0 && <p className="muted">Some images could not be read. Check the backend log for filenames.</p>}
   </section>;
 }

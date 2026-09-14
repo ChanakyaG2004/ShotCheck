@@ -3,15 +3,18 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 
-from sqlalchemy import select
+from PIL import Image
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
-from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, utcnow
+from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, Photo, utcnow
 from shotcheck.schemas.indexing import JobResponse, JobStarted
 from shotcheck.services.embedding_service import EmbeddingService
 from shotcheck.services.indexing_pipeline import IndexingPipeline
+from shotcheck.services.indexing_plan import plan_indexing
+from shotcheck.services.library_service import validate_folder
 from shotcheck.services.scanner import ScanCancelled, scan_photos
 from shotcheck.services.thumbnail_service import ThumbnailService
 
@@ -104,22 +107,44 @@ class IndexingService:
                 library_id, folder = library.id, library.folder_path
                 job.status, job.started_at = JobStatus.SCANNING, utcnow()
             files = scan_photos(folder, cancel.is_set)
+            plan = plan_indexing(self.database, library_id, files, self.pipeline.embeddings)
             with self.database.session() as session:
                 job = session.get(IndexingJob, job_id)
                 assert job is not None
                 job.total_files, job.status = len(files), JobStatus.INDEXING
-            for offset in range(0, len(files), self.batch_size):
+            for source in plan.unchanged:
+                if cancel.is_set():
+                    raise ScanCancelled()
+                # Cache repair does not require new embeddings.
+                cache = self.pipeline.thumbnails.cache_path(library_id, source)
+                if not cache.is_file():
+                    with Image.open(source.path) as image:
+                        self.pipeline.thumbnails.ensure(library_id, source, image)
+            with self.database.session() as session:
+                job = session.get(IndexingJob, job_id)
+                assert job is not None
+                job.skipped_files = job.processed_files = len(plan.unchanged)
+            for offset in range(0, len(plan.pending), self.batch_size):
                 if cancel.is_set():
                     raise ScanCancelled()
                 self.pipeline.process_batch(
-                    job_id, library_id, files[offset : offset + self.batch_size]
+                    job_id, library_id, plan.pending[offset : offset + self.batch_size]
                 )
             if cancel.is_set():
                 raise ScanCancelled()
+            validate_folder(folder)
             with self.database.session() as session:
                 library = session.get(Library, library_id)
                 assert library is not None
                 library.last_indexed_at = utcnow()
+                for offset in range(0, len(plan.deleted_ids), 500):
+                    session.execute(
+                        delete(Photo).where(Photo.id.in_(plan.deleted_ids[offset : offset + 500]))
+                    )
+                job = session.get(IndexingJob, job_id)
+                assert job is not None
+                job.deleted_files = len(plan.deleted_ids)
+            self.pipeline.thumbnails.cleanup(self.database, library_id)
             self._finish(job_id, JobStatus.COMPLETED, started)
         except ScanCancelled:
             self._finish(job_id, JobStatus.CANCELLED, started)

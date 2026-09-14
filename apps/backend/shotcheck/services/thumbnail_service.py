@@ -6,8 +6,11 @@ from pathlib import Path
 from time import perf_counter
 
 from PIL import Image, ImageOps
+from sqlalchemy import select
 
 from shotcheck.core.config import Settings
+from shotcheck.db.database import Database
+from shotcheck.db.models import Photo
 from shotcheck.services.scanner import PhotoMetadata
 
 logger = logging.getLogger(__name__)
@@ -50,3 +53,22 @@ class ThumbnailService:
             Path(temp_name).unlink(missing_ok=True)
         logger.debug("Thumbnail %s created in %.3fs", destination.name, perf_counter() - started)
         return destination
+
+    def cleanup(self, database: Database, library_id: str) -> None:
+        with database.session() as session:
+            keep: set[Path] = set()
+            for photo in session.scalars(select(Photo).where(Photo.library_id == library_id)):
+                source = PhotoMetadata(
+                    Path(photo.path),
+                    photo.filename,
+                    photo.extension,
+                    photo.file_size,
+                    photo.modified_at,
+                )
+                keep.update(self.cache_path(library_id, source, size) for size in (512, 1600))
+        for cached in (self.cache_dir / library_id).glob("*.jpg"):
+            if cached not in keep:
+                try:
+                    cached.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("Could not remove unused thumbnail %s", cached, exc_info=True)

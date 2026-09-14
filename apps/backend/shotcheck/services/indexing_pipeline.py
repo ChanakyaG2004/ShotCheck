@@ -32,7 +32,7 @@ class IndexingPipeline:
 
     def process_batch(self, job_id: str, library_id: str, sources: list[PhotoMetadata]) -> None:
         prepared: list[PreparedPhoto] = []
-        failed = 0
+        failed: list[PhotoMetadata] = []
         try:
             for source in sources:
                 try:
@@ -46,7 +46,7 @@ class IndexingPipeline:
                             PreparedPhoto(source, image.convert("RGB"), width, height, thumbnail)
                         )
                 except (OSError, ValueError, Image.DecompressionBombError) as exc:
-                    failed += 1
+                    failed.append(source)
                     logger.warning("Skipping unreadable image %s: %s", source.path, exc)
             vectors = (
                 self.embeddings.embed_images([item.image for item in prepared])
@@ -58,8 +58,15 @@ class IndexingPipeline:
             with self.database.session() as session:
                 job = session.get(IndexingJob, job_id)
                 assert job is not None
-                job.failed_files += failed
-                job.processed_files += failed
+                job.failed_files += len(failed)
+                job.processed_files += len(failed)
+                for source in failed:
+                    # A corrupt replacement must not retain the old photo's searchable vector.
+                    session.execute(
+                        delete(Photo).where(
+                            Photo.library_id == library_id, Photo.path == str(source.path)
+                        )
+                    )
                 for index, item in enumerate(prepared):
                     try:
                         if PhotoMetadata.from_path(item.source.path) != item.source:
