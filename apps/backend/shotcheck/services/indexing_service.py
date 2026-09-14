@@ -12,6 +12,7 @@ from shotcheck.db.database import Database
 from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, Photo, utcnow
 from shotcheck.schemas.indexing import JobResponse, JobStarted
 from shotcheck.services.scanner import ScanCancelled, scan_photos
+from shotcheck.services.thumbnail_service import ThumbnailService
 
 logger = logging.getLogger(__name__)
 
@@ -19,8 +20,9 @@ logger = logging.getLogger(__name__)
 class IndexingService:
     """One local worker. Durable job records, short transactions, cooperative cancellation."""
 
-    def __init__(self, database: Database):
+    def __init__(self, database: Database, thumbnails: ThumbnailService):
         self.database = database
+        self.thumbnails = thumbnails
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="shotcheck-index")
         self.lock = threading.Lock()
         self.cancel_events: dict[str, threading.Event] = {}
@@ -106,6 +108,7 @@ class IndexingService:
                         image.load()
                         oriented = ImageOps.exif_transpose(image)
                         width, height = oriented.size
+                        thumbnail = self.thumbnails.ensure(library_id, metadata, oriented)
                     with self.database.session() as session:
                         photo = session.scalar(
                             select(Photo).where(
@@ -121,6 +124,7 @@ class IndexingService:
                             metadata.modified_at,
                         )
                         photo.width, photo.height, photo.indexed_at = width, height, utcnow()
+                        photo.thumbnail_path = str(thumbnail)
                         job = session.get(IndexingJob, job_id)
                         assert job is not None
                         job.indexed_files += 1

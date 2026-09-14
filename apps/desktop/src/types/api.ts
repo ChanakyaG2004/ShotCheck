@@ -12,3 +12,9 @@ export interface IndexJob {
   started_at: string | null; completed_at: string | null;
   error_message: string | null; duration_seconds: number | null;
 }
+
+export interface Photo {
+  id: string; filename: string; original_path: string; width: number; height: number;
+  thumbnail_url: string; preview_url: string; score?: number;
+}
+export interface PhotoPage { items: Photo[]; total: number; offset: number; limit: number }

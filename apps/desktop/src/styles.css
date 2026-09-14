@@ -27,3 +27,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83a897; outline-
 .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 13px; }
 .progress-panel { padding: 24px; background: #e9eee7; border: 1px solid #cbd5c7; border-radius: 8px; margin-bottom: 28px; }
 progress { width: 100%; height: 8px; accent-color: #385e4f; margin: 20px 0; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; margin: 24px 0; }
+.photo-card { padding: 0; overflow: hidden; text-align: left; }
+.local-image { aspect-ratio: 4/3; background: #e5e7e1; display: flex; align-items: center; justify-content: center; color: #7b847b; font-size: 12px; }
+.local-image img { width: 100%; height: 100%; object-fit: cover; }
+.photo-caption { display: flex; justify-content: space-between; gap: 10px; padding: 14px; font-size: 12px; }
+.photo-caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
