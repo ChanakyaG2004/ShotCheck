@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from shotcheck.schemas.photo import PhotoResponse
@@ -6,6 +8,7 @@ from shotcheck.schemas.photo import PhotoResponse
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=20, ge=1, le=200)
+    mode: Literal["semantic", "filename"] = "semantic"
 
     @field_validator("query")
     @classmethod
@@ -17,7 +20,7 @@ class SearchRequest(BaseModel):
 
 
 class SearchResult(PhotoResponse):
-    score: float
+    score: float | None = None
 
 
 class SearchResponse(BaseModel):
@@ -25,3 +28,5 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
     searched_photos: int
     duration_ms: float
+    mode: Literal["semantic", "filename"] = "semantic"
+    total_matches: int | None = None

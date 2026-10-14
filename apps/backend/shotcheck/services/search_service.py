@@ -34,6 +34,31 @@ class SearchService:
         with self.database.session() as session:
             if session.get(Library, library_id) is None:
                 raise AppError("Library not found.", 404)
+            if request.mode == "filename":
+                # Filename lookup does not load the AI model or require embeddings.
+                photos = list(session.scalars(select(Photo).where(Photo.library_id == library_id)))
+                query = request.query.casefold()
+                matches = [photo for photo in photos if query in photo.filename.casefold()]
+                matches.sort(
+                    key=lambda photo: (
+                        photo.filename.casefold() != query,
+                        not photo.filename.casefold().startswith(query),
+                        len(photo.filename),
+                        photo.filename.casefold(),
+                        photo.id,
+                    )
+                )
+                return SearchResponse(
+                    query=request.query,
+                    mode="filename",
+                    results=[
+                        SearchResult(**photo_response(photo).model_dump())
+                        for photo in matches[: request.limit]
+                    ],
+                    searched_photos=len(photos),
+                    total_matches=len(matches),
+                    duration_ms=(perf_counter() - started) * 1000,
+                )
             rows = session.execute(
                 select(Photo, Embedding)
                 .join(Embedding, Embedding.photo_id == Photo.id)

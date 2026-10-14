@@ -31,3 +31,30 @@ it('shows a search failure and recovers on retry', async () => {
   await waitFor(() => expect(result.current.result?.query).toBe('rings'));
   expect(result.current.error).toBe('');
 });
+
+it('resets results and ignores in-flight responses when switching libraries', async () => {
+  let resolve!: (response: SearchResponse) => void;
+  mocked.mockReturnValue(new Promise<SearchResponse>(done => { resolve = done; }));
+  const { result, rerender } = renderHook(({ id }) => useSearch(id), { initialProps: { id: 'first' } });
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.search('rings'); });
+  rerender({ id: 'second' });
+  expect(result.current.busy).toBe(false);
+  await act(async () => { resolve({ query: 'rings', results: [], searched_photos: 10, duration_ms: 1 }); await pending; });
+  expect(result.current.result).toBeNull();
+  expect(result.current.error).toBe('');
+});
+
+it('keeps only the latest search and sends the selected mode', async () => {
+  let resolveFirst!: (response: SearchResponse) => void;
+  mocked.mockReturnValueOnce(new Promise<SearchResponse>(done => { resolveFirst = done; }))
+    .mockResolvedValueOnce({ query: 'IMG_1', mode: 'filename', results: [], searched_photos: 1, total_matches: 0, duration_ms: 1 });
+  const { result } = renderHook(() => useSearch('library'));
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.search('rings'); });
+  await act(() => result.current.search(' IMG_1 ', 'filename'));
+  expect(JSON.parse(mocked.mock.calls[1][1]?.body as string)).toEqual({ query: 'IMG_1', mode: 'filename', limit: 60 });
+  await act(async () => { resolveFirst({ query: 'rings', results: [], searched_photos: 1, duration_ms: 1 }); await pending; });
+  expect(result.current.result?.query).toBe('IMG_1');
+  expect(result.current.busy).toBe(false);
+});

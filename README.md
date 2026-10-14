@@ -11,6 +11,8 @@ Built as a software-engineering portfolio project: desktop process management, a
 - Background indexing with progress, cancellation, and recovery after interruption.
 - Cached 512-pixel thumbnails, lazy loading, paginated browsing, and 1,600-pixel previews.
 - Natural-language search with similarity ranking and measured latency.
+- Case-insensitive filename search with exact-name and prefix matches first, without loading the AI model.
+- Description examples, cancellable searches, and separate empty states for missing filenames and unindexed libraries.
 - Incremental indexing: unchanged photos retain their embeddings and thumbnails; new/modified photos are processed; deleted records are removed.
 - Offline inference on Apple Metal (MPS) or CPU. The distributable includes model weights.
 - A bundled Python backend managed by Electron, with dynamic loopback ports and a per-launch API token.
