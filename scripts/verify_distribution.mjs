@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,8 +9,9 @@ import { promisify } from 'node:util';
 const execute = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '..');
 const release = path.join(root, 'release');
-const image = path.join(release, 'ShotCheck-0.1.0-arm64.dmg');
-const zip = path.join(release, 'ShotCheck-0.1.0-arm64.zip');
+const { version } = JSON.parse(await readFile(path.join(root, 'apps/desktop/package.json'), 'utf8'));
+const image = path.join(release, `ShotCheck-${version}-arm64.dmg`);
+const zip = path.join(release, `ShotCheck-${version}-arm64.zip`);
 const mount = await mkdtemp(path.join(os.tmpdir(), 'shotcheck-dmg-check-'));
 let mounted = false;
 

@@ -76,7 +76,7 @@ try {
   assert.equal((await runIndex(page, libraryId)).indexed_files, 2);
   await page.getByLabel('Describe a photo').fill('a fluffy white dog');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'matches for' })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('status').filter({ hasText: 'closest photos' })).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.photo-card').first()).toHaveAttribute('aria-label', 'Preview dog.jpg');
   await page.locator('.photo-card').first().click();
   await expect(page.getByRole('dialog').locator('img')).toBeVisible();
@@ -87,6 +87,18 @@ try {
   await page.getByRole('button', { name: 'Close preview' }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: path.join(root, 'artifacts/e2e-gallery.png'), fullPage: true });
+  await page.getByLabel('Search by').selectOption('filename');
+  await page.getByLabel('Search filenames').fill('DOG');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 of 1 filename matches' })).toBeVisible();
+  await expect(page.locator('.photo-card')).toHaveCount(1);
+  await expect(page.locator('.photo-card').first()).toHaveAttribute('aria-label', 'Preview dog.jpg');
+  await page.getByLabel('Search filenames').fill('missing-filename');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'No matching filenames' })).toBeVisible();
+  await page.getByLabel('Search by').selectOption('semantic');
+  await expect(page.getByRole('heading', { name: 'No matching filenames' })).toHaveCount(0);
+  await page.screenshot({ path: path.join(root, 'artifacts/e2e-search-controls.png'), fullPage: true });
   const unchanged = await runIndex(page, libraryId);
   assert.equal(unchanged.skipped_files, 2);
   assert.equal(unchanged.indexed_files, 0);
@@ -102,9 +114,9 @@ try {
   assert.equal((await runIndex(page, libraryId)).skipped_files, 3);
   await page.getByLabel('Describe a photo').fill('two cats resting on a sofa');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'matches for' })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('status').filter({ hasText: 'closest photos' })).toBeVisible({ timeout: 60000 });
   await expect(page.locator('.photo-card').first()).toHaveAttribute('aria-label', 'Preview cats.jpg');
-  console.log('PASS: offline real-model Electron flow, secure IPC, token enforcement, gallery, preview, ranking, incremental indexing, restart persistence, backend shutdown.');
+  console.log('PASS: offline real-model Electron flow, secure IPC, token enforcement, gallery, preview, semantic/filename ranking, empty states, incremental indexing, restart persistence, backend shutdown.');
   assert.ok((await stat(path.join(temp, 'state/shotcheck.sqlite3'))).size > 0);
 } finally {
   if (app) await app.close();

@@ -76,8 +76,8 @@ npm run dist
 This builds the renderer, freezes Python with PyInstaller, bundles the pinned OpenCLIP checkpoint, and runs electron-builder. Outputs:
 
 ```text
-release/ShotCheck-0.1.0-arm64.dmg
-release/ShotCheck-0.1.0-arm64.zip
+release/ShotCheck-0.1.1-arm64.dmg
+release/ShotCheck-0.1.1-arm64.zip
 ~/Library/Caches/ShotCheck/builds/mac-arm64/ShotCheck.app
 ```
 

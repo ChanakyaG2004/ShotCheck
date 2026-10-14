@@ -1,8 +1,19 @@
-# ShotCheck 0.1.0 — macOS preview
+# ShotCheck 0.1.1 — macOS preview
 
 Local photo search for Apple Silicon Macs running macOS 14 or later. Download the DMG below, open it, and drag ShotCheck to Applications. Node.js, Python, and Terminal are not required to use the packaged app.
 
 This early release includes local indexing, semantic search, cached thumbnails, incremental indexing, and native Finder reveal. The model is bundled for offline processing. Photos remain on your computer.
+
+## Changes in 0.1.1
+
+- Search by description or filename, with case-insensitive filename matching.
+- Example descriptions, cancel controls, and clearer empty results.
+- Search results clear when switching modes or libraries; stale responses are ignored.
+- Similarity scores are labeled as similarity rather than confidence.
+
+## Release verification
+
+All 23 automated tests, backend lint/types, and renderer/Electron compilation passed. The actual app was launched from the read-only mounted DMG with its bundled backend and model. Offline indexing, dog/cat semantic ranking, filename matching, previews, incremental indexing, restart persistence, and backend shutdown passed. DMG integrity, ZIP integrity, and strict app signature verification passed. Search accuracy was smoke-tested with two public photo fixtures, not a broad photo corpus.
 
 ## Installation note
 
@@ -17,9 +28,9 @@ The app is ad-hoc signed and has not been notarized by Apple. macOS may block it
 
 ## Verify the download
 
-SHA-256 for `ShotCheck-0.1.0-arm64.dmg`:
+SHA-256 for `ShotCheck-0.1.1-arm64.dmg`:
 
-`511697dad6fd1e20f614049bf1caef732ddc3ccf92a958ea77ea6576cd1efbe4`
+`7a51d429abefc2eb5b95349dc14da0f3be79806d938fcfa5c573605d36ca25a9`
 
 Website: https://shotcheck-photo-search.gidipally-chanakya.chatgpt.site
 

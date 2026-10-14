@@ -59,3 +59,11 @@ Reproduce using `.venv/bin/python scripts/benchmark_indexing.py` after model/fix
 The distributable carries an ad-hoc signature. Public Developer ID signing and Apple notarization require the release owner's credentials and have not been performed. A separate clean Mac, Intel hardware, very large unique-photo collections, external-drive disconnects during inference, and broad accessibility behavior remain outside the completed validation.
 
 The project's Desktop folder is synced by macOS File Provider. Packaging therefore signs/archives in a temporary directory and keeps the unpacked app in the local build cache without a symlink from the synced checkout. DMG and ZIP archives are copied into the repository without exposing their nested app files to File Provider metadata changes. The mounted DMG's nested application passed strict signature verification and the full E2E test.
+
+## Version 0.1.1 verification — 2026-10-13
+
+Backend tests: 17 passed. Frontend tests: 6 passed. Ruff, mypy, renderer/Electron TypeScript checks, and production build passed. Rebuilt the Python backend, DMG, and ZIP with version 0.1.1. `npm run verify:dist` passed DMG integrity, ZIP integrity, strict app signing checks, bundled model presence, and the actual offline Electron E2E from the read-only mounted DMG. The E2E additionally verifies case-insensitive filename search, no-match feedback, and clearing results when switching search modes. Existing preview/signing, hardware, and accuracy limitations still apply.
+
+DMG SHA-256: `7a51d429abefc2eb5b95349dc14da0f3be79806d938fcfa5c573605d36ca25a9`.
+
+ZIP SHA-256: `671d7bc3f998ab21e50e844fbac7f750fffb4ee04433927a1c0f924b80f2812b`.

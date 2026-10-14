@@ -50,7 +50,7 @@ def create_app(
             app.state.indexing.close()
             database.close()
 
-    app = FastAPI(title="ShotCheck", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="ShotCheck", version="0.1.1", lifespan=lifespan)
     app.state.settings = config
     app.add_middleware(
         CORSMiddleware,
