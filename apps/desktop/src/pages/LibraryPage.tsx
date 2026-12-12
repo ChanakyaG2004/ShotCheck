@@ -35,7 +35,7 @@ export function LibraryPage({ initial, onBack }: { initial: Library; onBack: () 
     {search.result && <p className="muted" role="status">{search.result.mode === 'filename' ? `${search.result.results.length} of ${search.result.total_matches ?? search.result.results.length} filename matches` : `${search.result.results.length} closest photos`} for “{search.result.query}” · {Math.round(search.result.duration_ms)} ms · {search.result.searched_photos} photos searched</p>}
     <div aria-busy={search.busy}><PhotoGrid photos={search.result?.results ?? gallery.photos} onSelect={setSelected} /></div>
     {!search.result && gallery.loading && <p role="status">Loading photos…</p>}
-    {!search.result && gallery.photos.length < gallery.total && <button disabled={gallery.loading} onClick={() => void gallery.loadMore()}>Load more photos</button>}
+    {!search.result && gallery.hasMore && <button disabled={gallery.loading} onClick={() => void gallery.loadMore()}>Load more photos</button>}
     {search.result?.results.length === 0 && <div className="empty"><h2>{search.result.searched_photos ? 'No matching filenames' : 'No searchable photos yet'}</h2><p>{search.result.searched_photos ? 'Try a shorter part of the filename, or switch to Description to search what is in the photo.' : 'Index this library to search it.'}</p></div>}
     {selected && <PhotoDetail photo={selected} onClose={() => setSelected(null)} />}
     {!library.photo_count && !library.active_job_id && <div className="empty"><h2>Ready when you are</h2><p>Click Reindex to discover photos in this folder.</p></div>}

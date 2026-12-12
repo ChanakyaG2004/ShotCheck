@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
+from shotcheck import __version__
+
 router = APIRouter(prefix="/api", tags=["health"])
 
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "0.1.0"
+    version: str = __version__
     model_status: str = "not_loaded"
     model_device: str | None = None
     model_error: str | None = None

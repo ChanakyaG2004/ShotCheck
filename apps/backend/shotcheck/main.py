@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from shotcheck import __version__
 from shotcheck.api.health import router as health_router
 from shotcheck.api.indexing import router as indexing_router
 from shotcheck.api.libraries import router as libraries_router
@@ -21,6 +22,7 @@ from shotcheck.ml.openclip_model import OpenClipEmbeddingService
 from shotcheck.services.embedding_service import EmbeddingService
 from shotcheck.services.indexing_service import IndexingService
 from shotcheck.services.thumbnail_service import ThumbnailService
+from shotcheck.services.vector_cache import VectorCache
 
 
 def create_app(
@@ -39,6 +41,7 @@ def create_app(
         database.initialize()
         app.state.database = database
         app.state.thumbnails = ThumbnailService(config)
+        app.state.vectors = VectorCache()
         app.state.embeddings = embeddings or OpenClipEmbeddingService(config)
         app.state.indexing = IndexingService(
             database, app.state.thumbnails, app.state.embeddings, config.batch_size
@@ -50,7 +53,7 @@ def create_app(
             app.state.indexing.close()
             database.close()
 
-    app = FastAPI(title="ShotCheck", version="0.1.1", lifespan=lifespan)
+    app = FastAPI(title="ShotCheck", version=__version__, lifespan=lifespan)
     app.state.settings = config
     app.add_middleware(
         CORSMiddleware,

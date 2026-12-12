@@ -32,8 +32,9 @@ def list_photos(
     service: Service,
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=200),
+    cursor: str | None = Query(None, max_length=8192),
 ) -> PhotoPage:
-    return service.list(library_id, offset, limit)
+    return service.list(library_id, offset, limit, cursor)
 
 
 @router.get("/photos/{photo_id}", response_model=PhotoResponse)

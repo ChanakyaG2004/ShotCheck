@@ -59,6 +59,12 @@ class Photo(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+# Keyset pagination of the gallery orders by (filename, id) within a library.
+photo_gallery_order = Index(
+    "photos_library_filename_id", Photo.library_id, Photo.filename, Photo.id
+)
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     SCANNING = "scanning"

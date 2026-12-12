@@ -139,7 +139,7 @@ The main process handles native dialogs, Finder reveal, backend startup and shut
 
 Indexing completes a directory scan before comparing normalized path, byte size, and nanosecond modification time against stored records. It batches new/changed images, normalizes and stores their embeddings as little-endian float32 blobs, and commits each batch. A successful scan/job removes deleted records and unused thumbnails. Unchanged files are not decoded or hashed when both caches are intact.
 
-Search embeds the text once, selects the current model's stored vectors, computes NumPy dot products, and returns ranked photo metadata. The initial implementation loads a library's vectors per search; it has no external vector store or cross-request matrix cache. See [architecture details](docs/architecture.md).
+Search embeds the text once, scores it against the library's cached vector matrix with NumPy dot products, and returns ranked photo metadata. The matrix is rebuilt only when the library's embeddings change. Filename search runs entirely in SQLite with Unicode case folding and never loads the model. The gallery uses keyset (cursor) pagination. See [architecture details](docs/architecture.md).
 
 ## Checks and tests
 
@@ -210,9 +210,10 @@ Run the Electron E2E check to generate `artifacts/e2e-gallery.png` and `artifact
 
 ## Current limits and roadmap
 
-- JPEG, PNG, and WebP only; no RAW or HEIC support yet.
-- Metadata comparison cannot detect edits that preserve both byte size and modification time. Renames are treated as deletion plus addition. No filesystem watcher.
+- JPEG, PNG, WebP, and common camera RAW formats. No HEIC support yet, and real-camera RAW compatibility has not been broadly validated.
+- Metadata comparison cannot detect edits that preserve both byte size and modification time. Moves/renames inside a library reuse the existing embedding when size, nanosecond mtime, and extension match exactly one vanished record; ambiguous matches are re-indexed. No filesystem watcher; click Reindex after changes.
 - One worker and batch-boundary cancellation. A running inference/download cannot be immediately interrupted; shutdown has a bounded force-stop fallback.
-- Offset pagination and a per-search in-memory matrix are appropriate starting points; much larger collections may need a vector cache and cursor pagination.
+- Semantic search keeps an in-memory matrix per library (up to four libraries, validated on every query) and scores it with a brute-force dot product. Collections far beyond ~100k photos may need an approximate nearest-neighbour index.
 - Schema version 1 is initialized automatically. Future schema changes need explicit migrations; newer unknown versions are rejected.
 - Developer ID signing/notarization, broader accessibility testing, Intel support, and testing on clean Macs remain release work.
+- CI (`.github/workflows/ci.yml`) runs lint, types, backend and renderer tests, and the production build on Apple Silicon. The real-model Electron E2E and packaging still run locally.

@@ -34,4 +34,4 @@ SHA-256 for `ShotCheck-0.1.1-arm64.dmg`:
 
 Website: https://shotcheck-photo-search.gidipally-chanakya.chatgpt.site
 
-This public repository distributes installers only. Application source is maintained in a separate private repository.
+This repository distributes installers only. Application source is maintained in a separate repository.
