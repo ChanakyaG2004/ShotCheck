@@ -1,6 +1,6 @@
 {
   "name": "@shotcheck/desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Local photo search for photographers",
   "author": "ShotCheck contributors",
