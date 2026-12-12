@@ -65,6 +65,8 @@ stateDiagram-v2
 2. Build structured metadata from canonical paths, byte size, and nanosecond modification time. A directory permission error aborts the scan so an incomplete traversal cannot produce false deletions.
 3. Compare metadata and valid current-model embeddings to stored photos. Partition into pending, unchanged, renamed, and deleted records. A vanished record and a new path with identical size, nanosecond mtime, and extension (exactly one candidate on each side) is treated as a move: the record's path is updated and its embedding and cached images are reused. A missing/damaged vector is scheduled for repair. A missing thumbnail alone is rebuilt without new inference (RAW files through the RAW decoder); a thumbnail that cannot be rebuilt is logged and does not fail the job.
 4. Prepare pending images in configurable batches (default 16). Standard images are opened with Pillow. RAW files are decoded locally with LibRaw through `rawpy` into an 8-bit sRGB preview; that preview is used for EXIF orientation, thumbnail creation, and model preprocessing while the original RAW path remains unchanged. A corrupt or unsupported RAW image increments the failure count; other images continue.
+Each unreadable or mid-batch-changed file is recorded in `indexing_failures` with a short user-facing reason, served by `GET /api/index-jobs/{id}/failures`.
+
 5. Generate a normalized vector batch through `EmbeddingService`. Recheck source metadata after inference; files changed mid-batch are not committed as valid. Commit photo records, vectors, and job counters transactionally per batch. Corrupt replacements remove the previous searchable record.
 6. After all batches succeed, revalidate the root, remove records inferred deleted by the full scan, and remove obsolete cached images. Update the last-indexed timestamp and terminal job status.
 
@@ -90,7 +92,7 @@ Source mode downloads a pinned public checkpoint once, then directly loads the c
 
 ## Search lifecycle
 
-`POST /api/libraries/{id}/search` accepts a nonblank query (maximum 500 characters) and a bounded result limit (1–200). SearchService validates the library, retrieves vectors for the configured model, calls `embed_text`, computes NumPy dot products, and returns descending matches with stable tie ordering. Responses contain photo metadata, image URLs, cosine similarity, the number of searched photos, and elapsed milliseconds.
+`POST /api/libraries/{id}/search` accepts a nonblank query (maximum 500 characters) and a bounded result limit (1–200). SearchService validates the library, retrieves vectors for the configured model, calls `embed_text`, computes NumPy dot products, and returns descending matches with stable tie ordering. Responses contain photo metadata, image URLs, cosine similarity, a match label (`strong`/`possible`/`weak`, from thresholds calibrated for the bundled checkpoint and defined in the model adapter), the number of searched photos, and elapsed milliseconds.
 
 No embedding arithmetic reaches React. A process-wide `VectorCache` keeps up to four library matrices in memory. Each search runs a cheap fingerprint query (embedding count and newest embedding timestamp); any reindex, deletion, or library removal changes the fingerprint and the matrix is rebuilt. Only the top-ranked photo rows are then loaded. Database reads finish before inference.
 

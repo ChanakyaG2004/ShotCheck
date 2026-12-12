@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 class OpenClipEmbeddingService:
     model_name = "ViT-B-32"
     model_version = "laion2b_s34b_b79k"
+    # Cosine-similarity bands for this checkpoint: (strong, possible). Measured on the
+    # E2E fixtures: matching captions score ~0.29-0.35, vague related ~0.22, unrelated <0.12.
+    match_thresholds = (0.27, 0.20)
 
     def __init__(self, settings: Settings):
         self.settings = settings

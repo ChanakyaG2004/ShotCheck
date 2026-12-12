@@ -51,7 +51,7 @@ async function api(route, init) {
 }
 async function runIndex(page, libraryId) {
   const previous = (await api(`/api/libraries/${libraryId}`)).latest_job_id;
-  await page.getByRole('button', { name: 'Reindex', exact: true }).click();
+  await page.getByRole('button', { name: /^(Index photos|Reindex)$/ }).click();
   await expect.poll(async () => (await api(`/api/libraries/${libraryId}`)).latest_job_id).not.toBe(previous);
   const id = (await api(`/api/libraries/${libraryId}`)).latest_job_id;
   await expect.poll(async () => ['completed', 'failed', 'cancelled'].includes((await api(`/api/index-jobs/${id}`)).status), { timeout: 90000 }).toBe(true);

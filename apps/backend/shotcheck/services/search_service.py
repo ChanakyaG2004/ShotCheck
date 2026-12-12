@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
 from shotcheck.db.models import Embedding, Library, Photo
-from shotcheck.schemas.search import SearchRequest, SearchResponse, SearchResult
+from shotcheck.schemas.search import MatchStrength, SearchRequest, SearchResponse, SearchResult
 from shotcheck.services.embedding_codec import deserialize, normalize
 from shotcheck.services.embedding_service import EmbeddingService, Vector
 from shotcheck.services.photo_service import photo_response
@@ -24,6 +24,14 @@ def rank_vectors(matrix: Vector, query: Vector, limit: int) -> tuple[list[int], 
     # Stable ties preserve the deterministic photo ordering from the database.
     order = np.argsort(-scores, kind="stable")[:limit]
     return order.tolist(), scores[order].astype(float).tolist()
+
+
+def match_strength(score: float, thresholds: tuple[float, float] | None) -> MatchStrength | None:
+    """Translate a model-specific cosine score into a label people can read."""
+    if thresholds is None:
+        return None
+    strong, possible = thresholds
+    return "strong" if score >= strong else "possible" if score >= possible else "weak"
 
 
 class SearchService:
@@ -59,8 +67,13 @@ class SearchService:
                     photo.id: photo
                     for photo in session.scalars(select(Photo).where(Photo.id.in_(ranked_ids)))
                 }
+            thresholds = getattr(self.embeddings, "match_thresholds", None)
             results = [
-                SearchResult(**photo_response(photos[photo_id]).model_dump(), score=score)
+                SearchResult(
+                    **photo_response(photos[photo_id]).model_dump(),
+                    score=score,
+                    match=match_strength(score, thresholds),
+                )
                 for photo_id, score in zip(ranked_ids, scores, strict=True)
                 if photo_id in photos  # removed by a concurrent reindex
             ]

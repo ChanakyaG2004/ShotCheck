@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import { BackendProcess, type BackendConfig } from './backend';
 import { registerNativeApi } from './ipc';
@@ -25,7 +25,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       window = new BrowserWindow({
         width: 1220, height: 820, minWidth: 800, minHeight: 600, show: false,
-        title: 'ShotCheck', backgroundColor: '#f6f5f2',
+        title: 'ShotCheck', backgroundColor: nativeTheme.shouldUseDarkColors ? '#151a18' : '#f6f5f2',
         webPreferences: {
           preload: path.join(__dirname, 'preload.js'),
           contextIsolation: true, nodeIntegration: false, sandbox: true,

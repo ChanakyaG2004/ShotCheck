@@ -15,8 +15,10 @@ export interface IndexJob {
 
 export interface Photo {
   id: string; filename: string; original_path: string; width: number; height: number;
-  thumbnail_url: string; preview_url: string; score?: number | null;
+  thumbnail_url: string; preview_url: string; score?: number | null; match?: MatchStrength | null;
 }
+export type MatchStrength = 'strong' | 'possible' | 'weak';
+export interface IndexFailure { filename: string; path: string; reason: string }
 export interface PhotoPage { items: Photo[]; total: number; offset: number; limit: number; next_cursor?: string | null }
 export type SearchMode = 'semantic' | 'filename';
 export interface SearchResponse { query: string; results: Photo[]; searched_photos: number; duration_ms: number; mode?: SearchMode; total_matches?: number | null }

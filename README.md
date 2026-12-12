@@ -10,7 +10,9 @@ Built as a software-engineering portfolio project: desktop process management, a
 - Persistent libraries with nested JPEG, PNG, WebP, and common camera RAW support (CR3, NEF, ARW, RAF, DNG, and more).
 - Background indexing with progress, cancellation, and recovery after interruption.
 - Cached 512-pixel thumbnails, lazy loading, paginated browsing, and 1,600-pixel previews.
-- Natural-language search with similarity ranking and measured latency.
+- Natural-language search with similarity ranking, plain-language match labels (strong / possible / weak), and measured latency.
+- A per-job list of files that could not be indexed, with a readable reason for each.
+- Light and dark appearance following macOS, arrow-key navigation in the preview, and automatic loading while scrolling.
 - Case-insensitive filename search with exact-name and prefix matches first, without loading the AI model.
 - Description examples, cancellable searches, and separate empty states for missing filenames and unindexed libraries.
 - Incremental indexing: unchanged photos retain their embeddings and thumbnails; new/modified photos are processed; deleted records are removed.

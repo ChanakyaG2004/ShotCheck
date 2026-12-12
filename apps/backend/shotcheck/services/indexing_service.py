@@ -9,8 +9,16 @@ from sqlalchemy.exc import IntegrityError
 
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
-from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, Photo, utcnow
-from shotcheck.schemas.indexing import JobResponse, JobStarted
+from shotcheck.db.models import (
+    ACTIVE_STATUSES,
+    IndexingFailure,
+    IndexingJob,
+    JobStatus,
+    Library,
+    Photo,
+    utcnow,
+)
+from shotcheck.schemas.indexing import FailureResponse, JobResponse, JobStarted
 from shotcheck.services.embedding_service import EmbeddingService
 from shotcheck.services.image_loader import open_photo
 from shotcheck.services.indexing_pipeline import IndexingPipeline
@@ -88,6 +96,20 @@ class IndexingService:
             if job is None:
                 raise AppError("Indexing job not found.", 404)
             return JobResponse.model_validate(job)
+
+    def failures(self, job_id: str, limit: int = 500) -> list[FailureResponse]:
+        with self.database.session() as session:
+            if session.get(IndexingJob, job_id) is None:
+                raise AppError("Indexing job not found.", 404)
+            return [
+                FailureResponse.model_validate(failure)
+                for failure in session.scalars(
+                    select(IndexingFailure)
+                    .where(IndexingFailure.job_id == job_id)
+                    .order_by(IndexingFailure.path)
+                    .limit(limit)
+                )
+            ]
 
     def cancel(self, job_id: str) -> JobResponse:
         job = self.get(job_id)

@@ -19,8 +19,12 @@ class SearchRequest(BaseModel):
         return value
 
 
+MatchStrength = Literal["strong", "possible", "weak"]
+
+
 class SearchResult(PhotoResponse):
     score: float | None = None
+    match: MatchStrength | None = None
 
 
 class SearchResponse(BaseModel):

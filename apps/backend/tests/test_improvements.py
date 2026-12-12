@@ -164,3 +164,46 @@ def test_health_reports_package_version(tmp_path: Path) -> None:
     with TestClient(create_app(Settings(data_dir=tmp_path), FakeEmbeddings())) as client:
         assert client.get("/api/health").json()["version"] == __version__
         assert client.app.version == __version__
+
+
+def test_job_failures_are_listed_with_readable_reasons(tmp_path: Path, fake_rawpy) -> None:
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    Image.new("RGB", (10, 10), "red").save(folder / "good.png")
+    (folder / "broken.jpg").write_bytes(b"not an image")
+
+    def broken_raw(_path):  # type: ignore[no-untyped-def]
+        raise RuntimeError("LibRaw: unsupported file format")
+
+    sys.modules["rawpy"].imread = broken_raw  # type: ignore[attr-defined]
+    (folder / "camera.CR3").write_bytes(b"unsupported raw")
+    with TestClient(create_app(Settings(data_dir=tmp_path / "state"), FakeEmbeddings())) as client:
+        library_id = add_library(client, folder)
+        job = client.post(f"/api/libraries/{library_id}/index").json()
+        result = wait_for_job(client, job["job_id"])
+        assert (result["indexed_files"], result["failed_files"]) == (1, 2)
+        failures = client.get(f"/api/index-jobs/{job['job_id']}/failures").json()
+        reasons = {failure["filename"]: failure["reason"] for failure in failures}
+        assert reasons.keys() == {"broken.jpg", "camera.CR3"}
+        assert "damaged" in reasons["broken.jpg"]
+        assert "RAW" in reasons["camera.CR3"]
+        assert client.get("/api/index-jobs/unknown/failures").status_code == 404
+
+
+def test_search_results_carry_match_strength_from_model_thresholds(tmp_path: Path) -> None:
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    for color in ("red", "green"):
+        Image.new("RGB", (10, 10), color).save(folder / f"{color}.png")
+    embeddings = FakeEmbeddings()
+    embeddings.match_thresholds = (0.9, 0.5)  # type: ignore[attr-defined]
+    with TestClient(create_app(Settings(data_dir=tmp_path / "state"), embeddings)) as client:
+        library_id = add_library(client, folder)
+        reindex(client, library_id)
+        results = client.post(
+            f"/api/libraries/{library_id}/search", json={"query": "red"}
+        ).json()["results"]
+        assert [(photo["filename"], photo["match"]) for photo in results] == [
+            ("red.png", "strong"),
+            ("green.png", "weak"),
+        ]
