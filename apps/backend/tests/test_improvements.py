@@ -207,3 +207,71 @@ def test_search_results_carry_match_strength_from_model_thresholds(tmp_path: Pat
             ("red.png", "strong"),
             ("green.png", "weak"),
         ]
+
+
+def test_heic_photos_are_indexed_previewed_and_searchable(tmp_path: Path) -> None:
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    Image.new("RGB", (800, 600), "red").save(folder / "iphone.HEIC", format="HEIF")
+    Image.new("RGB", (40, 20), "blue").save(folder / "other.jpg")
+    (folder / "broken.heic").write_bytes(b"not heic")
+    with TestClient(create_app(Settings(data_dir=tmp_path / "state"), FakeEmbeddings())) as client:
+        library_id = add_library(client, folder)
+        job = client.post(f"/api/libraries/{library_id}/index").json()
+        result = wait_for_job(client, job["job_id"])
+        assert (result["indexed_files"], result["failed_files"]) == (2, 1)
+        failures = client.get(f"/api/index-jobs/{job['job_id']}/failures").json()
+        assert failures[0]["filename"] == "broken.heic" and "HEIC" in failures[0]["reason"]
+        top = client.post(
+            f"/api/libraries/{library_id}/search", json={"query": "red", "limit": 1}
+        ).json()["results"][0]
+        assert top["filename"] == "iphone.HEIC" and (top["width"], top["height"]) == (800, 600)
+        assert client.get(top["preview_url"]).status_code == 200
+
+
+def test_preferences_persist_apply_and_respect_environment(tmp_path: Path, monkeypatch) -> None:
+    class DeviceAwareEmbeddings(FakeEmbeddings):
+        def __init__(self) -> None:
+            super().__init__()
+            self.devices: list[str] = []
+
+        def configure_device(self, device: str) -> None:
+            self.devices.append(device)
+
+    state = tmp_path / "state"
+    embeddings = DeviceAwareEmbeddings()
+    with TestClient(create_app(Settings(data_dir=state), embeddings)) as client:
+        current = client.get("/api/preferences").json()
+        assert (current["device"], current["batch_size"], current["locked"]) == ("auto", 16, [])
+        updated = client.put("/api/preferences", json={"device": "cpu", "batch_size": 4})
+        assert updated.status_code == 200 and updated.json()["device"] == "cpu"
+        assert embeddings.devices[-1] == "cpu"
+        assert client.app.state.indexing.batch_size == 4
+        bad = client.put("/api/preferences", json={"device": "gpu", "batch_size": 4})
+        assert bad.status_code == 422
+        too_small = client.put("/api/preferences", json={"device": "cpu", "batch_size": 0})
+        assert too_small.status_code == 422
+    restarted = DeviceAwareEmbeddings()
+    with TestClient(create_app(Settings(data_dir=state), restarted)) as client:
+        assert client.get("/api/preferences").json()["batch_size"] == 4
+        assert restarted.devices == ["cpu"] and client.app.state.indexing.batch_size == 4
+    monkeypatch.setenv("SHOTCHECK_DEVICE", "mps")
+    with TestClient(create_app(Settings(data_dir=state), DeviceAwareEmbeddings())) as client:
+        current = client.get("/api/preferences").json()
+        assert current["device"] == "mps" and current["locked"] == ["device"]
+        locked = client.put("/api/preferences", json={"device": "cpu", "batch_size": 8})
+        assert locked.status_code == 409 and "SHOTCHECK_DEVICE" in locked.json()["detail"]
+        allowed = client.put("/api/preferences", json={"device": "mps", "batch_size": 8})
+        assert allowed.status_code == 200
+
+
+def test_library_can_be_renamed(tmp_path: Path) -> None:
+    folder = tmp_path / "Shoot 2026-06"
+    folder.mkdir()
+    with TestClient(create_app(Settings(data_dir=tmp_path / "state"), FakeEmbeddings())) as client:
+        library_id = add_library(client, folder)
+        renamed = client.patch(f"/api/libraries/{library_id}", json={"name": "  Smith wedding  "})
+        assert renamed.status_code == 200 and renamed.json()["name"] == "Smith wedding"
+        assert client.get(f"/api/libraries/{library_id}").json()["name"] == "Smith wedding"
+        assert client.patch(f"/api/libraries/{library_id}", json={"name": "   "}).status_code == 422
+        assert client.patch("/api/libraries/missing", json={"name": "x"}).status_code == 404

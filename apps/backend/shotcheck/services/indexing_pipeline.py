@@ -11,7 +11,7 @@ from shotcheck.db.models import Embedding, IndexingFailure, IndexingJob, Photo, 
 from shotcheck.services.embedding_codec import serialize
 from shotcheck.services.embedding_service import EmbeddingService
 from shotcheck.services.image_loader import ImageDecodeError, open_photo
-from shotcheck.services.scanner import RAW_EXTENSIONS, PhotoMetadata
+from shotcheck.services.scanner import HEIF_EXTENSIONS, RAW_EXTENSIONS, PhotoMetadata
 from shotcheck.services.thumbnail_service import ThumbnailService
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,8 @@ def failure_reason(source: PhotoMetadata, exc: Exception) -> str:
         return "File was removed during indexing."
     if source.extension in RAW_EXTENSIONS:
         return "RAW file could not be decoded. This camera format may be unsupported."
+    if source.extension in HEIF_EXTENSIONS:
+        return "HEIC image could not be decoded. The file may be damaged."
     if isinstance(exc, UnidentifiedImageError | ImageDecodeError):
         return "Not a readable image. The file may be damaged or incomplete."
     return "Could not read this image."

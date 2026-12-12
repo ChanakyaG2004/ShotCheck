@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from shotcheck.api.dependencies import libraries
-from shotcheck.schemas.library import LibraryCreate, LibraryResponse
+from shotcheck.schemas.library import LibraryCreate, LibraryResponse, LibraryUpdate
 from shotcheck.services.library_service import LibraryService
 
 router = APIRouter(prefix="/api/libraries", tags=["libraries"])
@@ -23,6 +23,11 @@ def create_library(data: LibraryCreate, service: Service) -> LibraryResponse:
 @router.get("/{library_id}", response_model=LibraryResponse)
 def get_library(library_id: str, service: Service) -> LibraryResponse:
     return service.get(library_id)
+
+
+@router.patch("/{library_id}", response_model=LibraryResponse)
+def rename_library(library_id: str, data: LibraryUpdate, service: Service) -> LibraryResponse:
+    return service.rename(library_id, data)
 
 
 @router.delete("/{library_id}", status_code=204)

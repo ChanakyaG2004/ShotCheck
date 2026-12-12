@@ -7,7 +7,7 @@ Built as a software-engineering portfolio project: desktop process management, a
 ## Features
 
 - Native macOS folder selection and Finder reveal.
-- Persistent libraries with nested JPEG, PNG, WebP, and common camera RAW support (CR3, NEF, ARW, RAF, DNG, and more).
+- Persistent, renamable libraries with nested JPEG, PNG, WebP, HEIC/HEIF, and common camera RAW support (CR3, NEF, ARW, RAF, DNG, and more).
 - Background indexing with progress, cancellation, and recovery after interruption.
 - Cached 512-pixel thumbnails, lazy loading, paginated browsing, and 1,600-pixel previews.
 - Natural-language search with similarity ranking, plain-language match labels (strong / possible / weak), and measured latency.
@@ -16,7 +16,7 @@ Built as a software-engineering portfolio project: desktop process management, a
 - Case-insensitive filename search with exact-name and prefix matches first, without loading the AI model.
 - Description examples, cancellable searches, and separate empty states for missing filenames and unindexed libraries.
 - Incremental indexing: unchanged photos retain their embeddings and thumbnails; new/modified photos are processed; deleted records are removed.
-- Offline inference on Apple Metal (MPS) or CPU. The distributable includes model weights.
+- Offline inference on Apple Metal (MPS) or CPU, selectable in Settings along with batch size. The distributable includes model weights.
 - A bundled Python backend managed by Electron, with dynamic loopback ports and a per-launch API token.
 
 No accounts, cloud photo storage, remote inference, external vector database, or model training.
@@ -102,6 +102,7 @@ shotcheck.sqlite3       Libraries, photos, vectors, and jobs
 thumbnails/<library>/  Thumbnails and preview cache
 models/                Source-mode model download cache
 logs/backend.log       Rotating operational log
+preferences.json       Device and batch size chosen in Settings
 backend.lock           Prevents multiple writers from separate backend processes
 ```
 
@@ -110,8 +111,8 @@ Removing a library removes its database records and cached images, preserving or
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `SHOTCHECK_DATA_DIR` | Platform application-data folder | Isolate development/test libraries |
-| `SHOTCHECK_BATCH_SIZE` | `16` | Maximum images per inference batch |
-| `SHOTCHECK_DEVICE` | `auto` | `auto`, `mps`, or `cpu`; unavailable MPS uses CPU |
+| `SHOTCHECK_BATCH_SIZE` | `16` | Maximum images per inference batch (overrides and locks the Settings value) |
+| `SHOTCHECK_DEVICE` | `auto` | `auto`, `mps`, or `cpu`; unavailable MPS uses CPU (overrides and locks the Settings value) |
 | `SHOTCHECK_MODEL_PATH` | Cached pinned checkpoint | Explicit local checkpoint path for development |
 | `SHOTCHECK_PORT` | `8765` | Separate development backend port; managed mode assigns its own |
 | `SHOTCHECK_API_TOKEN` | Empty in separate development mode | Optional development token; managed mode always generates one |
@@ -212,7 +213,7 @@ Run the Electron E2E check to generate `artifacts/e2e-gallery.png` and `artifact
 
 ## Current limits and roadmap
 
-- JPEG, PNG, WebP, and common camera RAW formats. No HEIC support yet, and real-camera RAW compatibility has not been broadly validated.
+- JPEG, PNG, WebP, HEIC/HEIF, and common camera RAW formats. Real-camera RAW compatibility has not been broadly validated.
 - Metadata comparison cannot detect edits that preserve both byte size and modification time. Moves/renames inside a library reuse the existing embedding when size, nanosecond mtime, and extension match exactly one vanished record; ambiguous matches are re-indexed. No filesystem watcher; click Reindex after changes.
 - One worker and batch-boundary cancellation. A running inference/download cannot be immediately interrupted; shutdown has a bounded force-stop fallback.
 - Semantic search keeps an in-memory matrix per library (up to four libraries, validated on every query) and scores it with a brute-force dot product. Collections far beyond ~100k photos may need an approximate nearest-neighbour index.

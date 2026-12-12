@@ -64,5 +64,8 @@ export function useLibrary(initial: Library) {
     try { await request(`/api/index-jobs/${job.id}/cancel`, { method: 'POST' }); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not cancel indexing.'); }
   }
-  return { library, job, error, starting, start, cancel };
+  async function rename(name: string) {
+    setLibrary(await request<Library>(`/api/libraries/${initial.id}`, { method: 'PATCH', body: JSON.stringify({ name }) }));
+  }
+  return { library, job, error, starting, start, cancel, rename };
 }

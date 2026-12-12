@@ -20,5 +20,8 @@ export interface Photo {
 export type MatchStrength = 'strong' | 'possible' | 'weak';
 export interface IndexFailure { filename: string; path: string; reason: string }
 export interface PhotoPage { items: Photo[]; total: number; offset: number; limit: number; next_cursor?: string | null }
+export type Device = 'auto' | 'mps' | 'cpu';
+export interface Preferences { device: Device; batch_size: number }
+export interface PreferencesResponse extends Preferences { locked: string[]; active_device: string | null; model_status: string | null }
 export type SearchMode = 'semantic' | 'filename';
 export interface SearchResponse { query: string; results: Photo[]; searched_photos: number; duration_ms: number; mode?: SearchMode; total_matches?: number | null }

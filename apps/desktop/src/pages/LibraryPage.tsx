@@ -11,7 +11,10 @@ import { request } from '../services/api';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 export function LibraryPage({ initial, onBack }: { initial: Library; onBack: () => void }) {
-  const { library, job, error, starting, start, cancel } = useLibrary(initial);
+  const { library, job, error, starting, start, cancel, rename } = useLibrary(initial);
+  const [name, setName] = useState(initial.name);
+  const [renameStatus, setRenameStatus] = useState('');
+  const [renaming, setRenaming] = useState(false);
   const gallery = usePhotos(library.id, `${library.photo_count}:${library.last_indexed_at}`);
   const search = useSearch(library.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -24,6 +27,13 @@ export function LibraryPage({ initial, onBack }: { initial: Library; onBack: () 
   const topMatch = search.result?.results[0]?.match;
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState('');
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault();
+    setRenaming(true); setRenameStatus('');
+    try { await rename(name.trim()); setRenameStatus('Name saved.'); }
+    catch (e) { setRenameStatus(e instanceof Error ? e.message : 'Could not rename library.'); }
+    finally { setRenaming(false); }
+  }
   async function removeLibrary() {
     setRemoving(true);
     try { await request(`/api/libraries/${library.id}`, { method: 'DELETE' }); onBack(); }
@@ -50,6 +60,13 @@ export function LibraryPage({ initial, onBack }: { initial: Library; onBack: () 
       onPrevious={() => setSelectedId(visible[position - 1]?.id ?? selectedId)}
       onNext={() => setSelectedId(visible[position + 1]?.id ?? selectedId)} />}
     {!library.photo_count && !library.active_job_id && <div className="empty"><h2>Ready when you are</h2><p>Click {indexLabel} to discover photos in this folder.</p></div>}
-    <details className="library-settings"><summary>Library settings</summary><p>Remove this library and its index from ShotCheck. Original photos stay in their folder.</p><button disabled={!!library.active_job_id || removing} onClick={() => void removeLibrary()}>{removing ? 'Removing…' : 'Remove Library'}</button></details>
+    <details className="library-settings"><summary>Library settings</summary>
+      <form className="rename-form" onSubmit={e => void saveName(e)}>
+        <label htmlFor="library-name">Library name</label>
+        <input id="library-name" value={name} maxLength={200} onChange={e => { setName(e.target.value); setRenameStatus(''); }} />
+        <button type="submit" disabled={renaming || !name.trim() || name.trim() === library.name}>{renaming ? 'Saving…' : 'Rename'}</button>
+        {renameStatus && <span className="muted" role="status">{renameStatus}</span>}
+      </form>
+      <p>Remove this library and its index from ShotCheck. Original photos stay in their folder.</p><button disabled={!!library.active_job_id || removing} onClick={() => void removeLibrary()}>{removing ? 'Removing…' : 'Remove Library'}</button></details>
   </>;
 }
