@@ -2,6 +2,8 @@
 
 ShotCheck is a local desktop photo-search application for photographers. Add a folder, index its images, and search for a scene in plain language. Original photos stay in their folders; thumbnails, metadata, and embeddings live on your Mac.
 
+![Adding a library, indexing it, searching by description, and stepping through the preview](docs/images/demo.gif)
+
 Built as a software-engineering portfolio project: desktop process management, a typed React interface, a local REST API, transactional persistence, background jobs, thumbnail caching, and incremental processing. OpenCLIP is an isolated inference dependency.
 
 ## Features
@@ -203,13 +205,27 @@ apps/
       ml/                 OpenCLIP adapter only
     tests/                Persistence, indexing, search, failure-path tests
     requirements.lock     Versions used for the macOS validation build
-scripts/                  PyInstaller, model bundling, E2E, scale test
-docs/                     Architecture, validation, release guidance
+scripts/                  PyInstaller, model bundling, E2E, screenshots, scale test
+docs/                     Architecture, validation, release guidance, README images
 ```
 
 ## Screenshots
 
-Run the Electron E2E check to generate `artifacts/e2e-gallery.png` and `artifacts/e2e-preview.png`. These are deliberately not committed with local file paths. Replace this section with screenshots of a photo library you have permission to publish.
+**Search by description.** Results are ranked by similarity and labelled as strong, possible, or weak matches.
+
+![Library search results for "bride and groom in a forest" with match labels](docs/images/search-light.png)
+
+**Preview with arrow-key navigation** (dark appearance follows macOS).
+
+![Photo preview dialog in dark mode showing a strong match for "two hands with rings"](docs/images/preview-dark.png)
+
+**Settings.** Processing device and batch size, applied without restarting.
+
+![Settings page in dark mode](docs/images/settings-dark.png)
+
+All images and the demo above come from the real app and bundled model, captured by `npm run screenshots` (which requires `npm run build`, `npm run bundle:model`, one `npm run test:e2e` run for the fixtures, and `ffmpeg`). Search timings shown are from warm searches; the first search after launch also loads the model.
+
+Demo photos: wedding images by Danik Prihodko ([Pexels](https://www.pexels.com/photo/bride-with-groom-in-forest-15865411/)), Désirée Fawn ([Unsplash](https://unsplash.com/photos/two-person-showing-silver-colored-rings-0tkmbWNLm9E)), and Nikolay Osipenko ([Pexels](https://www.pexels.com/photo/people-throwing-confetti-on-the-newlyweds-8695488/)), used under the [Pexels](https://www.pexels.com/license/) and [Unsplash](https://unsplash.com/license) licenses; the dog is the public [PyTorch Hub sample](https://github.com/pytorch/hub/blob/master/images/dog.jpg) and the cats are COCO validation image `000000039769.jpg`.
 
 ## Current limits and roadmap
 

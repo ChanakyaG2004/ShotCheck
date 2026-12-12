@@ -19,7 +19,8 @@
     "bundle:model": ".venv/bin/python scripts/bundle_model.py",
     "dist": "npm run build && npm run build:backend && npm run bundle:model && npm run dist --workspace @shotcheck/desktop",
     "test:e2e": "node scripts/e2e.mjs",
-    "verify:dist": "node scripts/verify_distribution.mjs"
+    "verify:dist": "node scripts/verify_distribution.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
