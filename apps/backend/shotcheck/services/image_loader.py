@@ -10,8 +10,12 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from pillow_heif import register_heif_opener
 
 from shotcheck.services.scanner import RAW_EXTENSIONS
+
+# Teach Pillow to read HEIC/HEIF so every code path using open_photo handles it.
+register_heif_opener()
 
 
 class ImageDecodeError(OSError):
@@ -20,7 +24,7 @@ class ImageDecodeError(OSError):
 
 @contextmanager
 def open_photo(path: Path) -> Iterator[Image.Image]:
-    """Yield a Pillow image for a standard image or a rendered RAW preview."""
+    """Yield a Pillow image for a standard/HEIC image or a rendered RAW preview."""
 
     if path.suffix.lower() not in RAW_EXTENSIONS:
         try:

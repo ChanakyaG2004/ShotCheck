@@ -59,6 +59,12 @@ class Photo(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+# Keyset pagination of the gallery orders by (filename, id) within a library.
+photo_gallery_order = Index(
+    "photos_library_filename_id", Photo.library_id, Photo.filename, Photo.id
+)
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     SCANNING = "scanning"
@@ -112,6 +118,21 @@ Index(
     unique=True,
     sqlite_where=IndexingJob.status.in_(ACTIVE_STATUSES),
 )
+
+
+class IndexingFailure(Base):
+    """A file a job could not index, with a short user-facing reason."""
+
+    __tablename__ = "indexing_failures"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    job_id: Mapped[str] = mapped_column(
+        ForeignKey("indexing_jobs.id", ondelete="CASCADE"), index=True
+    )
+    path: Mapped[str] = mapped_column(String)
+    filename: Mapped[str] = mapped_column(String)
+    reason: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Embedding(Base):

@@ -9,13 +9,22 @@ from sqlalchemy.exc import IntegrityError
 
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
-from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, JobStatus, Library, Photo, utcnow
-from shotcheck.schemas.indexing import JobResponse, JobStarted
+from shotcheck.db.models import (
+    ACTIVE_STATUSES,
+    IndexingFailure,
+    IndexingJob,
+    JobStatus,
+    Library,
+    Photo,
+    utcnow,
+)
+from shotcheck.schemas.indexing import FailureResponse, JobResponse, JobStarted
 from shotcheck.services.embedding_service import EmbeddingService
+from shotcheck.services.image_loader import open_photo
 from shotcheck.services.indexing_pipeline import IndexingPipeline
-from shotcheck.services.indexing_plan import plan_indexing
+from shotcheck.services.indexing_plan import IndexingPlan, plan_indexing
 from shotcheck.services.library_service import validate_folder
-from shotcheck.services.scanner import ScanCancelled, scan_photos
+from shotcheck.services.scanner import PhotoMetadata, ScanCancelled, scan_photos
 from shotcheck.services.thumbnail_service import ThumbnailService
 
 logger = logging.getLogger(__name__)
@@ -88,6 +97,20 @@ class IndexingService:
                 raise AppError("Indexing job not found.", 404)
             return JobResponse.model_validate(job)
 
+    def failures(self, job_id: str, limit: int = 500) -> list[FailureResponse]:
+        with self.database.session() as session:
+            if session.get(IndexingJob, job_id) is None:
+                raise AppError("Indexing job not found.", 404)
+            return [
+                FailureResponse.model_validate(failure)
+                for failure in session.scalars(
+                    select(IndexingFailure)
+                    .where(IndexingFailure.job_id == job_id)
+                    .order_by(IndexingFailure.path)
+                    .limit(limit)
+                )
+            ]
+
     def cancel(self, job_id: str) -> JobResponse:
         job = self.get(job_id)
         with self.lock:
@@ -119,14 +142,20 @@ class IndexingService:
                 job = session.get(IndexingJob, job_id)
                 assert job is not None
                 job.total_files, job.status = len(files), JobStatus.INDEXING
+            self._apply_renames(library_id, plan)
             for source in plan.unchanged:
                 if cancel.is_set():
                     raise ScanCancelled()
                 # Cache repair does not require new embeddings.
                 cache = self.pipeline.thumbnails.cache_path(library_id, source)
                 if not cache.is_file():
-                    with Image.open(source.path) as image:
-                        self.pipeline.thumbnails.ensure(library_id, source, image)
+                    try:
+                        with open_photo(source.path) as image:
+                            self.pipeline.thumbnails.ensure(library_id, source, image)
+                    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                        # One unreadable thumbnail must not fail the whole job; the
+                        # thumbnail endpoint retries on demand.
+                        logger.warning("Could not rebuild thumbnail for %s: %s", source.path, exc)
             with self.database.session() as session:
                 job = session.get(IndexingJob, job_id)
                 assert job is not None
@@ -161,6 +190,27 @@ class IndexingService:
         finally:
             with self.lock:
                 self.cancel_events.pop(job_id, None)
+
+    def _apply_renames(self, library_id: str, plan: IndexingPlan) -> None:
+        for rename in plan.renamed:
+            try:
+                still_same = PhotoMetadata.from_path(rename.current.path) == rename.current
+            except OSError:
+                still_same = False
+            if not still_same:
+                # Changed again since the scan: index it normally, drop the old record.
+                plan.pending.append(rename.current)
+                plan.deleted_ids.append(rename.photo_id)
+                continue
+            thumbnail = self.pipeline.thumbnails.move(library_id, rename.previous, rename.current)
+            with self.database.session() as session:
+                photo = session.get(Photo, rename.photo_id)
+                assert photo is not None
+                photo.path, photo.filename = str(rename.current.path), rename.current.filename
+                photo.extension, photo.thumbnail_path = rename.current.extension, str(thumbnail)
+            plan.unchanged.append(rename.current)
+        if plan.renamed:
+            logger.info("Reused embeddings for %d moved/renamed photos", len(plan.renamed))
 
     def _finish(
         self, job_id: str, status: JobStatus, started: float, error: str | None = None

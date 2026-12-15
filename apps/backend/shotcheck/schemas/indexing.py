@@ -29,6 +29,14 @@ class JobResponse(BaseModel):
         return value.replace(tzinfo=UTC).isoformat() if value else None
 
 
+class FailureResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    filename: str
+    path: str
+    reason: str
+
+
 class JobStarted(BaseModel):
     job_id: str
     status: JobStatus = JobStatus.QUEUED

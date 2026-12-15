@@ -13,11 +13,13 @@ export function LibrariesPage({ onOpen }: { onOpen: (library: Library) => void }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load libraries.'); }
     finally { setLoading(false); }
   }, []);
+  const indexing = libraries.some(library => !!library.active_job_id);
+  useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
+    // Card status only changes quickly while a library is indexing.
+    const timer = setInterval(() => void refresh(), indexing ? 3000 : 15000);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, indexing]);
   async function addLibrary() {
     setAdding(true); setError('');
     try {

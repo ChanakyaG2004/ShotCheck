@@ -36,7 +36,11 @@ RAW_EXTENSIONS = frozenset(
         ".x3f",
     }
 )
-SUPPORTED_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"}) | RAW_EXTENSIONS
+# HEIC/HEIF (iPhone and many recent cameras) are opened by Pillow via pillow-heif.
+HEIF_EXTENSIONS = frozenset({".heic", ".heif", ".hif"})
+SUPPORTED_EXTENSIONS = (
+    frozenset({".jpg", ".jpeg", ".png", ".webp"}) | HEIF_EXTENSIONS | RAW_EXTENSIONS
+)
 
 
 @dataclass(frozen=True)

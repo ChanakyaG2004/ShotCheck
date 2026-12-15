@@ -9,7 +9,9 @@ router = APIRouter(prefix="/api", tags=["search"])
 
 
 def search_service(request: Request) -> SearchService:
-    return SearchService(request.app.state.database, request.app.state.embeddings)
+    return SearchService(
+        request.app.state.database, request.app.state.embeddings, request.app.state.vectors
+    )
 
 
 @router.post("/libraries/{library_id}/search", response_model=SearchResponse)

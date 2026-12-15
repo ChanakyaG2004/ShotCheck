@@ -67,3 +67,25 @@ Backend tests: 17 passed. Frontend tests: 6 passed. Ruff, mypy, renderer/Electro
 DMG SHA-256: `7a51d429abefc2eb5b95349dc14da0f3be79806d938fcfa5c573605d36ca25a9`.
 
 ZIP SHA-256: `671d7bc3f998ab21e50e844fbac7f750fffb4ee04433927a1c0f924b80f2812b`.
+
+## Version 0.1.2 verification — 2026-12-12
+
+Same hardware (Apple M1 Pro, 16 GB), Node 22.13.0, Python 3.11.1, installed exactly from `requirements.lock` (Pillow 12.3.0, pillow-heif 1.8.1; `pip check` clean).
+
+| Check | Result |
+| --- | --- |
+| `npm run test:backend` | 28 passed |
+| `npm run check:backend` | Ruff and mypy passed |
+| `npm test` | 11 passed |
+| `npm run build` | Passed |
+| Managed source-mode Electron E2E | Passed |
+| `npm run dist` | PyInstaller (no errors), ad-hoc signing, DMG and ZIP succeeded |
+| `npm run verify:dist` | DMG integrity, ZIP integrity, strict app signature, bundled model, and full offline E2E from the read-only mounted DMG passed |
+
+New automated coverage: RAW previews and RAW thumbnail repair, unreadable-thumbnail resilience, move/rename embedding reuse, vector-cache invalidation, cursor pagination, per-file failure reasons, match labels, HEIC indexing/preview/search, preferences persistence and environment locking, and library rename. The E2E now also indexes a HEIC photo, finds and previews it, renames the library, and saves a setting — run against the frozen backend inside the mounted DMG, confirming pillow-heif and libheif are bundled.
+
+Light and dark appearance, the failed-file list, preview navigation, match labels, and the Settings page were also checked visually in the running app. Match-label thresholds were calibrated on the two public fixtures only.
+
+DMG SHA-256: `f255230185514ac450cafd154c3c0c9cd2587f4b1747b8b76446ba932150de0d`.
+
+ZIP SHA-256: `2c50402c20bede85ce15896763fb9cafde64b69ebeb3a90df847e9dd86f7bee3`.

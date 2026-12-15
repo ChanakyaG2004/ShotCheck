@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 class OpenClipEmbeddingService:
     model_name = "ViT-B-32"
     model_version = "laion2b_s34b_b79k"
+    # Cosine-similarity bands for this checkpoint: (strong, possible). Measured on the
+    # E2E fixtures: matching captions score ~0.29-0.35, vague related ~0.22, unrelated <0.12.
+    match_thresholds = (0.27, 0.20)
 
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -30,6 +33,7 @@ class OpenClipEmbeddingService:
         self._model: CLIP | None = None
         self._preprocess: Callable[[Image.Image], Tensor] | None = None
         self._tokenizer: Callable[[list[str]], Tensor] | None = None
+        self.requested_device = settings.device
         self.device = "cpu"
         self.status = "not_loaded"
         self.error: str | None = None
@@ -45,7 +49,7 @@ class OpenClipEmbeddingService:
                 import open_clip
                 import torch
 
-                requested = self.settings.device
+                requested = self.requested_device
                 self.device = (
                     "mps" if requested != "cpu" and torch.backends.mps.is_available() else "cpu"
                 )
@@ -100,6 +104,26 @@ class OpenClipEmbeddingService:
                 )
                 logger.exception("Model load failed")
                 raise AppError(self.error, 503) from exc
+
+    def configure_device(self, device: str) -> None:
+        """Switch processing device; the model reloads on next use. Vectors are
+        device-independent, so no reindex is needed."""
+        with self.lock:
+            if device == self.requested_device:
+                return
+            self.requested_device = device
+            if self._model is None:
+                return
+            self._model = self._preprocess = self._tokenizer = None
+            self.status, self.error, self.device = "not_loaded", None, "cpu"
+            try:
+                import torch
+
+                if torch.backends.mps.is_available():
+                    torch.mps.empty_cache()
+            except Exception:  # Freeing cache is best effort.
+                logger.debug("Could not release MPS cache", exc_info=True)
+            logger.info("Model unloaded; will reload on %s", device)
 
     def embed_images(self, images: Sequence[Image.Image]) -> Vector:
         if not images:

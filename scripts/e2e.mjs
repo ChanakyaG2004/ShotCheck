@@ -1,6 +1,7 @@
 import { _electron as electron, expect } from '@playwright/test';
 import { mkdtemp, mkdir, copyFile, writeFile, rm, stat, realpath } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -18,6 +19,13 @@ for (const [name, url] of Object.entries(fixtureSources)) {
     if (!response.ok) throw new Error(`Fixture download failed: ${name}`);
     await writeFile(path.join(fixtures, name), Buffer.from(await response.arrayBuffer()));
   }
+}
+// HEIC fixture derived from the public dog photo (requires the development venv).
+const heicFixture = path.join(fixtures, 'dog.heic');
+if (!existsSync(heicFixture)) {
+  execFileSync(path.join(root, '.venv/bin/python'), ['-c',
+    'import sys; from pillow_heif import register_heif_opener; register_heif_opener(); from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], format="HEIF")',
+    path.join(fixtures, 'dog.jpg'), heicFixture]);
 }
 const temp = await mkdtemp(path.join(os.tmpdir(), 'shotcheck-e2e-'));
 const photos = path.join(await realpath(temp), 'Demo shoot');
@@ -51,7 +59,7 @@ async function api(route, init) {
 }
 async function runIndex(page, libraryId) {
   const previous = (await api(`/api/libraries/${libraryId}`)).latest_job_id;
-  await page.getByRole('button', { name: 'Reindex', exact: true }).click();
+  await page.getByRole('button', { name: /^(Index photos|Reindex)$/ }).click();
   await expect.poll(async () => (await api(`/api/libraries/${libraryId}`)).latest_job_id).not.toBe(previous);
   const id = (await api(`/api/libraries/${libraryId}`)).latest_job_id;
   await expect.poll(async () => ['completed', 'failed', 'cancelled'].includes((await api(`/api/index-jobs/${id}`)).status), { timeout: 90000 }).toBe(true);
@@ -116,7 +124,29 @@ try {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'closest photos' })).toBeVisible({ timeout: 60000 });
   await expect(page.locator('.photo-card').first()).toHaveAttribute('aria-label', 'Preview cats.jpg');
-  console.log('PASS: offline real-model Electron flow, secure IPC, token enforcement, gallery, preview, semantic/filename ranking, empty states, incremental indexing, restart persistence, backend shutdown.');
+  // HEIC: indexed, found by filename, previewed.
+  await copyFile(heicFixture, path.join(photos, 'iphone-dog.heic'));
+  const heic = await runIndex(page, libraryId);
+  assert.equal(heic.new_files, 1); assert.equal(heic.failed_files, 0);
+  await page.getByLabel('Search by').selectOption('filename');
+  await page.getByLabel('Search filenames').fill('iphone');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.locator('.photo-card').first()).toHaveAttribute('aria-label', 'Preview iphone-dog.heic');
+  await page.locator('.photo-card').first().click();
+  await expect(page.getByRole('dialog').locator('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  // Rename the library and change a processing preference.
+  await page.getByText('Library settings').click();
+  await page.getByLabel('Library name').fill('Renamed shoot');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Renamed shoot' })).toBeVisible();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText(/Currently running on/)).toBeVisible();
+  await page.getByLabel('Photos per batch').fill('8');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText(/Settings saved/)).toBeVisible();
+  assert.equal((await api('/api/preferences')).batch_size, 8);
+  console.log('PASS: offline real-model Electron flow, secure IPC, token enforcement, gallery, preview, semantic/filename ranking, empty states, incremental indexing, restart persistence, HEIC, library rename, settings, backend shutdown.');
   assert.ok((await stat(path.join(temp, 'state/shotcheck.sqlite3'))).size > 0);
 } finally {
   if (app) await app.close();

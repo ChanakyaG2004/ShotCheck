@@ -54,6 +54,16 @@ class ThumbnailService:
         logger.debug("Thumbnail %s created in %.3fs", destination.name, perf_counter() - started)
         return destination
 
+    def move(self, library_id: str, previous: PhotoMetadata, current: PhotoMetadata) -> Path:
+        """Re-key cached images after a rename; returns the new grid thumbnail path."""
+        for size in (512, 1600):
+            source = self.cache_path(library_id, previous, size)
+            try:
+                os.replace(source, self.cache_path(library_id, current, size))
+            except FileNotFoundError:
+                pass  # Rebuilt on demand or by cache repair.
+        return self.cache_path(library_id, current)
+
     def cleanup(self, database: Database, library_id: str) -> None:
         with database.session() as session:
             keep: set[Path] = set()

@@ -8,10 +8,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from shotcheck import __version__
 from shotcheck.api.health import router as health_router
 from shotcheck.api.indexing import router as indexing_router
 from shotcheck.api.libraries import router as libraries_router
 from shotcheck.api.photos import router as photos_router
+from shotcheck.api.preferences import router as preferences_router
 from shotcheck.api.search import router as search_router
 from shotcheck.core.config import Settings
 from shotcheck.core.errors import AppError
@@ -20,7 +22,9 @@ from shotcheck.db.database import Database
 from shotcheck.ml.openclip_model import OpenClipEmbeddingService
 from shotcheck.services.embedding_service import EmbeddingService
 from shotcheck.services.indexing_service import IndexingService
+from shotcheck.services.preference_service import PreferenceService, apply_preferences
 from shotcheck.services.thumbnail_service import ThumbnailService
+from shotcheck.services.vector_cache import VectorCache
 
 
 def create_app(
@@ -39,9 +43,16 @@ def create_app(
         database.initialize()
         app.state.database = database
         app.state.thumbnails = ThumbnailService(config)
+        app.state.vectors = VectorCache()
         app.state.embeddings = embeddings or OpenClipEmbeddingService(config)
         app.state.indexing = IndexingService(
             database, app.state.thumbnails, app.state.embeddings, config.batch_size
+        )
+        app.state.preferences = PreferenceService(
+            config, app.state.indexing, app.state.embeddings
+        )
+        apply_preferences(
+            app.state.preferences.current, app.state.indexing, app.state.embeddings
         )
         logging.getLogger(__name__).info("ShotCheck backend started on loopback")
         try:
@@ -50,12 +61,12 @@ def create_app(
             app.state.indexing.close()
             database.close()
 
-    app = FastAPI(title="ShotCheck", version="0.1.1", lifespan=lifespan)
+    app = FastAPI(title="ShotCheck", version=__version__, lifespan=lifespan)
     app.state.settings = config
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.allowed_origins,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
     )
     app.middleware("http")(local_access_guard(config))
@@ -67,6 +78,7 @@ def create_app(
     app.include_router(indexing_router)
     app.include_router(photos_router)
     app.include_router(search_router)
+    app.include_router(preferences_router)
 
     @app.exception_handler(AppError)
     async def app_error(_request: Request, exc: AppError) -> JSONResponse:

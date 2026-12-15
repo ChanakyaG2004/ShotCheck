@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from shotcheck.core.errors import AppError
 from shotcheck.db.database import Database
 from shotcheck.db.models import ACTIVE_STATUSES, IndexingJob, Library, Photo
-from shotcheck.schemas.library import LibraryCreate, LibraryResponse
+from shotcheck.schemas.library import LibraryCreate, LibraryResponse, LibraryUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,16 @@ class LibraryService:
             library = session.get(Library, library_id)
             if library is None:
                 raise AppError("Library not found.", 404)
+            return self._response(session, library)
+
+    def rename(self, library_id: str, data: LibraryUpdate) -> LibraryResponse:
+        with self.database.session() as session:
+            library = session.get(Library, library_id)
+            if library is None:
+                raise AppError("Library not found.", 404)
+            library.name = data.name
+            session.flush()
+            logger.info("Library renamed: %s", library_id)
             return self._response(session, library)
 
     def delete(self, library_id: str) -> None:

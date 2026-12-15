@@ -2,18 +2,36 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from shotcheck.db.database import Database
-from shotcheck.db.models import Embedding, IndexingJob, Photo, utcnow
+from shotcheck.db.models import Embedding, IndexingFailure, IndexingJob, Photo, utcnow
 from shotcheck.services.embedding_codec import serialize
 from shotcheck.services.embedding_service import EmbeddingService
-from shotcheck.services.image_loader import open_photo
-from shotcheck.services.scanner import PhotoMetadata
+from shotcheck.services.image_loader import ImageDecodeError, open_photo
+from shotcheck.services.scanner import HEIF_EXTENSIONS, RAW_EXTENSIONS, PhotoMetadata
 from shotcheck.services.thumbnail_service import ThumbnailService
 
 logger = logging.getLogger(__name__)
+
+
+def failure_reason(source: PhotoMetadata, exc: Exception) -> str:
+    """Short explanation for the UI; full details stay in the log."""
+    if isinstance(exc, Image.DecompressionBombError):
+        return "Image is too large to process safely."
+    if isinstance(exc, PermissionError):
+        return "ShotCheck does not have permission to read this file."
+    if isinstance(exc, FileNotFoundError):
+        return "File was removed during indexing."
+    if source.extension in RAW_EXTENSIONS:
+        return "RAW file could not be decoded. This camera format may be unsupported."
+    if source.extension in HEIF_EXTENSIONS:
+        return "HEIC image could not be decoded. The file may be damaged."
+    if isinstance(exc, UnidentifiedImageError | ImageDecodeError):
+        return "Not a readable image. The file may be damaged or incomplete."
+    return "Could not read this image."
 
 
 @dataclass
@@ -33,7 +51,7 @@ class IndexingPipeline:
 
     def process_batch(self, job_id: str, library_id: str, sources: list[PhotoMetadata]) -> None:
         prepared: list[PreparedPhoto] = []
-        failed: list[PhotoMetadata] = []
+        failed: list[tuple[PhotoMetadata, str]] = []
         try:
             for source in sources:
                 try:
@@ -47,7 +65,7 @@ class IndexingPipeline:
                             PreparedPhoto(source, image.convert("RGB"), width, height, thumbnail)
                         )
                 except (OSError, ValueError, Image.DecompressionBombError) as exc:
-                    failed.append(source)
+                    failed.append((source, failure_reason(source, exc)))
                     logger.warning("Skipping unreadable image %s: %s", source.path, exc)
             vectors = (
                 self.embeddings.embed_images([item.image for item in prepared])
@@ -61,7 +79,8 @@ class IndexingPipeline:
                 assert job is not None
                 job.failed_files += len(failed)
                 job.processed_files += len(failed)
-                for source in failed:
+                for source, reason in failed:
+                    self._record_failure(session, job_id, source, reason)
                     # A corrupt replacement must not retain the old photo's searchable vector.
                     session.execute(
                         delete(Photo).where(
@@ -75,6 +94,9 @@ class IndexingPipeline:
                     except (OSError, ValueError) as exc:
                         logger.warning(
                             "Photo changed during indexing: %s: %s", item.source.path, exc
+                        )
+                        self._record_failure(
+                            session, job_id, item.source, "File changed while it was being indexed."
                         )
                         job.failed_files += 1
                         job.processed_files += 1
@@ -123,3 +145,11 @@ class IndexingPipeline:
         finally:
             for item in prepared:
                 item.image.close()
+
+    @staticmethod
+    def _record_failure(session: Session, job_id: str, source: PhotoMetadata, reason: str) -> None:
+        session.add(
+            IndexingFailure(
+                job_id=job_id, path=str(source.path), filename=source.filename, reason=reason
+            )
+        )

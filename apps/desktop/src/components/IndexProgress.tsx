@@ -1,4 +1,5 @@
 import type { IndexJob } from '../types/api';
+import { FailureList } from './FailureList';
 
 export function IndexProgress({ job, onCancel }: { job: IndexJob; onCancel: () => void }) {
   const active = ['queued', 'scanning', 'indexing'].includes(job.status);
@@ -11,6 +12,6 @@ export function IndexProgress({ job, onCancel }: { job: IndexJob; onCancel: () =
       <span>Indexed: {job.indexed_files} · Skipped: {job.skipped_files} · Failed: {job.failed_files}</span></div>
     {job.error_message && <p role="alert" className="error">{job.error_message}</p>}
     <p className="muted">New: {job.new_files} · Updated: {job.updated_files} · Deleted: {job.deleted_files}{job.duration_seconds !== null && ` · ${job.duration_seconds.toFixed(1)} seconds`}</p>
-    {job.failed_files > 0 && <p className="muted">Some images could not be read. Check the backend log for filenames.</p>}
+    {job.failed_files > 0 && <FailureList jobId={job.id} count={job.failed_files} />}
   </section>;
 }

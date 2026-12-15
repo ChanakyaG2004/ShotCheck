@@ -2,19 +2,23 @@
 
 ShotCheck is a local desktop photo-search application for photographers. Add a folder, index its images, and search for a scene in plain language. Original photos stay in their folders; thumbnails, metadata, and embeddings live on your Mac.
 
+![Adding a library, indexing it, searching by description, and stepping through the preview](docs/images/demo.gif)
+
 Built as a software-engineering portfolio project: desktop process management, a typed React interface, a local REST API, transactional persistence, background jobs, thumbnail caching, and incremental processing. OpenCLIP is an isolated inference dependency.
 
 ## Features
 
 - Native macOS folder selection and Finder reveal.
-- Persistent libraries with nested JPEG, PNG, WebP, and common camera RAW support (CR3, NEF, ARW, RAF, DNG, and more).
+- Persistent, renamable libraries with nested JPEG, PNG, WebP, HEIC/HEIF, and common camera RAW support (CR3, NEF, ARW, RAF, DNG, and more).
 - Background indexing with progress, cancellation, and recovery after interruption.
 - Cached 512-pixel thumbnails, lazy loading, paginated browsing, and 1,600-pixel previews.
-- Natural-language search with similarity ranking and measured latency.
+- Natural-language search with similarity ranking, plain-language match labels (strong / possible / weak), and measured latency.
+- A per-job list of files that could not be indexed, with a readable reason for each.
+- Light and dark appearance following macOS, arrow-key navigation in the preview, and automatic loading while scrolling.
 - Case-insensitive filename search with exact-name and prefix matches first, without loading the AI model.
 - Description examples, cancellable searches, and separate empty states for missing filenames and unindexed libraries.
 - Incremental indexing: unchanged photos retain their embeddings and thumbnails; new/modified photos are processed; deleted records are removed.
-- Offline inference on Apple Metal (MPS) or CPU. The distributable includes model weights.
+- Offline inference on Apple Metal (MPS) or CPU, selectable in Settings along with batch size. The distributable includes model weights.
 - A bundled Python backend managed by Electron, with dynamic loopback ports and a per-launch API token.
 
 No accounts, cloud photo storage, remote inference, external vector database, or model training.
@@ -76,8 +80,8 @@ npm run dist
 This builds the renderer, freezes Python with PyInstaller, bundles the pinned OpenCLIP checkpoint, and runs electron-builder. Outputs:
 
 ```text
-release/ShotCheck-0.1.1-arm64.dmg
-release/ShotCheck-0.1.1-arm64.zip
+release/ShotCheck-0.1.2-arm64.dmg
+release/ShotCheck-0.1.2-arm64.zip
 ~/Library/Caches/ShotCheck/builds/mac-arm64/ShotCheck.app
 ```
 
@@ -100,6 +104,7 @@ shotcheck.sqlite3       Libraries, photos, vectors, and jobs
 thumbnails/<library>/  Thumbnails and preview cache
 models/                Source-mode model download cache
 logs/backend.log       Rotating operational log
+preferences.json       Device and batch size chosen in Settings
 backend.lock           Prevents multiple writers from separate backend processes
 ```
 
@@ -108,8 +113,8 @@ Removing a library removes its database records and cached images, preserving or
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `SHOTCHECK_DATA_DIR` | Platform application-data folder | Isolate development/test libraries |
-| `SHOTCHECK_BATCH_SIZE` | `16` | Maximum images per inference batch |
-| `SHOTCHECK_DEVICE` | `auto` | `auto`, `mps`, or `cpu`; unavailable MPS uses CPU |
+| `SHOTCHECK_BATCH_SIZE` | `16` | Maximum images per inference batch (overrides and locks the Settings value) |
+| `SHOTCHECK_DEVICE` | `auto` | `auto`, `mps`, or `cpu`; unavailable MPS uses CPU (overrides and locks the Settings value) |
 | `SHOTCHECK_MODEL_PATH` | Cached pinned checkpoint | Explicit local checkpoint path for development |
 | `SHOTCHECK_PORT` | `8765` | Separate development backend port; managed mode assigns its own |
 | `SHOTCHECK_API_TOKEN` | Empty in separate development mode | Optional development token; managed mode always generates one |
@@ -139,7 +144,7 @@ The main process handles native dialogs, Finder reveal, backend startup and shut
 
 Indexing completes a directory scan before comparing normalized path, byte size, and nanosecond modification time against stored records. It batches new/changed images, normalizes and stores their embeddings as little-endian float32 blobs, and commits each batch. A successful scan/job removes deleted records and unused thumbnails. Unchanged files are not decoded or hashed when both caches are intact.
 
-Search embeds the text once, selects the current model's stored vectors, computes NumPy dot products, and returns ranked photo metadata. The initial implementation loads a library's vectors per search; it has no external vector store or cross-request matrix cache. See [architecture details](docs/architecture.md).
+Search embeds the text once, scores it against the library's cached vector matrix with NumPy dot products, and returns ranked photo metadata. The matrix is rebuilt only when the library's embeddings change. Filename search runs entirely in SQLite with Unicode case folding and never loads the model. The gallery uses keyset (cursor) pagination. See [architecture details](docs/architecture.md).
 
 ## Checks and tests
 
@@ -200,19 +205,34 @@ apps/
       ml/                 OpenCLIP adapter only
     tests/                Persistence, indexing, search, failure-path tests
     requirements.lock     Versions used for the macOS validation build
-scripts/                  PyInstaller, model bundling, E2E, scale test
-docs/                     Architecture, validation, release guidance
+scripts/                  PyInstaller, model bundling, E2E, screenshots, scale test
+docs/                     Architecture, validation, release guidance, README images
 ```
 
 ## Screenshots
 
-Run the Electron E2E check to generate `artifacts/e2e-gallery.png` and `artifacts/e2e-preview.png`. These are deliberately not committed with local file paths. Replace this section with screenshots of a photo library you have permission to publish.
+**Search by description.** Results are ranked by similarity and labelled as strong, possible, or weak matches.
+
+![Library search results for "bride and groom in a forest" with match labels](docs/images/search-light.png)
+
+**Preview with arrow-key navigation** (dark appearance follows macOS).
+
+![Photo preview dialog in dark mode showing a strong match for "two hands with rings"](docs/images/preview-dark.png)
+
+**Settings.** Processing device and batch size, applied without restarting.
+
+![Settings page in dark mode](docs/images/settings-dark.png)
+
+All images and the demo above come from the real app and bundled model, captured by `npm run screenshots` (which requires `npm run build`, `npm run bundle:model`, one `npm run test:e2e` run for the fixtures, and `ffmpeg`). Search timings shown are from warm searches; the first search after launch also loads the model.
+
+Demo photos: wedding images by Danik Prihodko ([Pexels](https://www.pexels.com/photo/bride-with-groom-in-forest-15865411/)), Désirée Fawn ([Unsplash](https://unsplash.com/photos/two-person-showing-silver-colored-rings-0tkmbWNLm9E)), and Nikolay Osipenko ([Pexels](https://www.pexels.com/photo/people-throwing-confetti-on-the-newlyweds-8695488/)), used under the [Pexels](https://www.pexels.com/license/) and [Unsplash](https://unsplash.com/license) licenses; the dog is the public [PyTorch Hub sample](https://github.com/pytorch/hub/blob/master/images/dog.jpg) and the cats are COCO validation image `000000039769.jpg`.
 
 ## Current limits and roadmap
 
-- JPEG, PNG, and WebP only; no RAW or HEIC support yet.
-- Metadata comparison cannot detect edits that preserve both byte size and modification time. Renames are treated as deletion plus addition. No filesystem watcher.
+- JPEG, PNG, WebP, HEIC/HEIF, and common camera RAW formats. Real-camera RAW compatibility has not been broadly validated.
+- Metadata comparison cannot detect edits that preserve both byte size and modification time. Moves/renames inside a library reuse the existing embedding when size, nanosecond mtime, and extension match exactly one vanished record; ambiguous matches are re-indexed. No filesystem watcher; click Reindex after changes.
 - One worker and batch-boundary cancellation. A running inference/download cannot be immediately interrupted; shutdown has a bounded force-stop fallback.
-- Offset pagination and a per-search in-memory matrix are appropriate starting points; much larger collections may need a vector cache and cursor pagination.
+- Semantic search keeps an in-memory matrix per library (up to four libraries, validated on every query) and scores it with a brute-force dot product. Collections far beyond ~100k photos may need an approximate nearest-neighbour index.
 - Schema version 1 is initialized automatically. Future schema changes need explicit migrations; newer unknown versions are rejected.
 - Developer ID signing/notarization, broader accessibility testing, Intel support, and testing on clean Macs remain release work.
+- CI (`.github/workflows/ci.yml`) runs lint, types, backend and renderer tests, and the production build on Apple Silicon. The real-model Electron E2E and packaging still run locally.

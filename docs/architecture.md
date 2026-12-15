@@ -63,20 +63,22 @@ stateDiagram-v2
 
 1. Validate the root folder and recursively scan standard formats (`.jpg`, `.jpeg`, `.png`, `.webp`) plus common camera RAW extensions (`.cr3`, `.cr2`, `.nef`, `.arw`, `.raf`, `.orf`, `.rw2`, `.dng`, and others), case-insensitively. Hidden files/directories, unsupported extensions, and symlinks are skipped. Walking does not follow symlink loops or leave the selected tree.
 2. Build structured metadata from canonical paths, byte size, and nanosecond modification time. A directory permission error aborts the scan so an incomplete traversal cannot produce false deletions.
-3. Compare metadata and valid current-model embeddings to stored photos. Partition into pending, unchanged, and deleted records. A missing/damaged vector is scheduled for repair. A missing thumbnail alone is rebuilt without new inference.
+3. Compare metadata and valid current-model embeddings to stored photos. Partition into pending, unchanged, renamed, and deleted records. A vanished record and a new path with identical size, nanosecond mtime, and extension (exactly one candidate on each side) is treated as a move: the record's path is updated and its embedding and cached images are reused. A missing/damaged vector is scheduled for repair. A missing thumbnail alone is rebuilt without new inference (RAW files through the RAW decoder); a thumbnail that cannot be rebuilt is logged and does not fail the job.
 4. Prepare pending images in configurable batches (default 16). Standard images are opened with Pillow. RAW files are decoded locally with LibRaw through `rawpy` into an 8-bit sRGB preview; that preview is used for EXIF orientation, thumbnail creation, and model preprocessing while the original RAW path remains unchanged. A corrupt or unsupported RAW image increments the failure count; other images continue.
+Each unreadable or mid-batch-changed file is recorded in `indexing_failures` with a short user-facing reason, served by `GET /api/index-jobs/{id}/failures`.
+
 5. Generate a normalized vector batch through `EmbeddingService`. Recheck source metadata after inference; files changed mid-batch are not committed as valid. Commit photo records, vectors, and job counters transactionally per batch. Corrupt replacements remove the previous searchable record.
 6. After all batches succeed, revalidate the root, remove records inferred deleted by the full scan, and remove obsolete cached images. Update the last-indexed timestamp and terminal job status.
 
 Cancellation is cooperative at scan/file/batch boundaries. An in-progress batch may finish before cancellation takes effect. Completed batches remain durable; reindexing reuses them. Deletion reconciliation does not run for cancelled/failed jobs. A model failure marks the job failed with an actionable message; it does not corrupt previously committed work.
 
-Metadata-only change detection intentionally avoids hashing unchanged libraries. Edits preserving both size and mtime are outside this initial strategy; renames are treated as new/deleted paths. Files changing concurrently with scans may need a subsequent reindex.
+Metadata-only change detection intentionally avoids hashing unchanged libraries. Edits preserving both size and mtime are outside this strategy; ambiguous renames (several files with identical size/mtime) are treated as new/deleted paths. Files changing concurrently with scans may need a subsequent reindex.
 
 ## Thumbnails and previews
 
 Cached filenames hash the library-local source identity, size, mtime, output size, and cache-format version. Immutable names naturally invalidate after changes. ThumbnailService writes a temporary JPEG and atomically replaces the cache destination. Cached images preserve aspect ratio, apply EXIF orientation, flatten alpha, and omit original EXIF metadata. RAW previews follow the same cache path and are regenerated only when source metadata changes.
 
-The grid uses a 512-pixel longest edge. A detail dialog fetches a separate 1,600-pixel cached preview on demand. The API never accepts arbitrary cache paths. Cached thumbnails remain usable if an external drive is disconnected; reading an uncached preview or revealing a missing original returns a clear error. Successful reindexing and library removal clean unused cached JPEGs.
+The grid uses a 512-pixel longest edge. A detail dialog fetches a separate 1,600-pixel cached preview on demand; on a cache miss the original is decoded with the same loader as indexing, so RAW previews work. The API never accepts arbitrary cache paths. Cached thumbnails remain usable if an external drive is disconnected; reading an uncached preview or revealing a missing original returns a clear error. Successful reindexing and library removal clean unused cached JPEGs.
 
 ## Embedding boundary and model lifecycle
 
@@ -90,9 +92,13 @@ Source mode downloads a pinned public checkpoint once, then directly loads the c
 
 ## Search lifecycle
 
-`POST /api/libraries/{id}/search` accepts a nonblank query (maximum 500 characters) and a bounded result limit (1–200). SearchService validates the library, retrieves vectors for the configured model, calls `embed_text`, computes NumPy dot products, and returns descending matches with stable tie ordering. Responses contain photo metadata, image URLs, cosine similarity, the number of searched photos, and elapsed milliseconds.
+`POST /api/libraries/{id}/search` accepts a nonblank query (maximum 500 characters) and a bounded result limit (1–200). SearchService validates the library, retrieves vectors for the configured model, calls `embed_text`, computes NumPy dot products, and returns descending matches with stable tie ordering. Responses contain photo metadata, image URLs, cosine similarity, a match label (`strong`/`possible`/`weak`, from thresholds calibrated for the bundled checkpoint and defined in the model adapter), the number of searched photos, and elapsed milliseconds.
 
-No embedding arithmetic reaches React. A library's current vectors are loaded per search, and database reads finish before inference. This keeps the initial implementation simple for thousands of photos; repeated-query matrix caching is a measurable future optimization. Corrupt serialized data produces an actionable reindex error, and reindexing detects and repairs it.
+No embedding arithmetic reaches React. A process-wide `VectorCache` keeps up to four library matrices in memory. Each search runs a cheap fingerprint query (embedding count and newest embedding timestamp); any reindex, deletion, or library removal changes the fingerprint and the matrix is rebuilt. Only the top-ranked photo rows are then loaded. Database reads finish before inference.
+
+Filename search runs in SQLite: a registered `casefold()` function provides Unicode case-insensitive matching (`instr`, so `%`/`_` are literal), with exact names, then prefixes, then shorter names ranked first, and `LIMIT` applied in SQL.
+
+`GET /api/libraries/{id}/photos` accepts an opaque `cursor` (keyset on `(filename, id)`, backed by an index) and returns `next_cursor`; `offset` remains for compatibility. Corrupt serialized data produces an actionable reindex error, and reindexing detects and repairs it.
 
 ## Process lifecycle
 
